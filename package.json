@@ -1,7 +1,7 @@
 {
   "name": "remote-code-vscode",
   "displayName": "Remote Code",
-  "description": "Select an existing tmux terminal to share through your paired Remote Code agent.",
+  "description": "Share application windows and existing tmux terminals through your paired Remote Code agent.",
   "version": "0.1.0",
   "publisher": "leanstix",
   "private": true,
@@ -17,6 +17,10 @@
   "main": "./dist/extension.js",
   "contributes": {
     "commands": [
+      {
+        "command": "remoteCode.shareWindow",
+        "title": "Remote Code: Share Application Window"
+      },
       {
         "command": "remoteCode.shareTerminal",
         "title": "Remote Code: Share Existing tmux Pane"

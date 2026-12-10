@@ -4,6 +4,24 @@ import { promisify } from 'node:util';
 
 const execute = promisify(execFile);
 export function activate(context: vscode.ExtensionContext) {
+  context.subscriptions.push(vscode.commands.registerCommand('remoteCode.shareWindow', async () => {
+    const terminal = vscode.window.createTerminal('Remote Code window sharing');
+    terminal.show();
+    terminal.sendText('remote-code windows');
+    const id = await vscode.window.showInputBox({
+      title: 'Share an application window',
+      prompt: 'Copy the window ID from the Remote Code terminal, for example window:123:0',
+      validateInput: value => /^window:\d+:\d+$/.test(value.trim()) ? undefined : 'Enter an exact window ID',
+    });
+    if (!id) return;
+    const modes = process.platform === 'linux' ? ['View only', 'Allow remote input on X11'] : ['View only'];
+    const mode = await vscode.window.showQuickPick(modes, {
+      title: 'Application window access',
+      placeHolder: 'Remote input brings the selected application window to the foreground',
+    });
+    if (!mode) return;
+    terminal.sendText(`remote-code share --window ${id.trim()}${mode === 'Allow remote input on X11' ? ' --interactive' : ''}`);
+  }));
   context.subscriptions.push(vscode.commands.registerCommand('remoteCode.shareTerminal', async () => {
     try {
       const { stdout } = await execute('tmux', ['list-panes', '-a', '-F', '#{pane_id}\t#{session_name}\t#{pane_title}'], { timeout: 5000 });
