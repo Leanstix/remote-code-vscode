@@ -25,7 +25,7 @@
   },
   "scripts": {
     "build": "tsc",
-    "package": "vsce package --allow-missing-repository --skip-license"
+    "package": "npm run build && vsce package --no-dependencies --allow-missing-repository --skip-license"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
