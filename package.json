@@ -1,0 +1,36 @@
+{
+  "name": "remote-code-vscode",
+  "displayName": "Remote Code",
+  "description": "Select an existing tmux terminal to share through your paired Remote Code agent.",
+  "version": "0.1.0",
+  "publisher": "leanstix",
+  "private": true,
+  "engines": {
+    "vscode": "^1.96.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "extensionKind": [
+    "workspace"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "remoteCode.shareTerminal",
+        "title": "Remote Code: Share Existing tmux Pane"
+      }
+    ]
+  },
+  "scripts": {
+    "build": "tsc",
+    "package": "vsce package --allow-missing-repository --skip-license"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/vscode": "^1.96.0",
+    "typescript": "^5.9.0",
+    "@vscode/vsce": "^3.6.0"
+  }
+}
