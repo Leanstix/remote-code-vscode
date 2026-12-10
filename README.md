@@ -8,7 +8,27 @@ An optional extension for richer controls where supported, such as status, quest
 
 ## Status
 
-Foundation only: this repository contains documentation, not an implementation. No platform support or end-to-end functionality has been verified.
+The optional extension offers **Remote Code — Share Application Window** and **Remote Code — Share Existing tmux Pane** through the command palette. Choose a pane and select view-only or remote-input access. The extension launches the paired CLI in a terminal. TypeScript compilation and VSIX packaging pass. Extension-host runtime verification is pending.
+
+## Share an application window
+
+Run **Remote Code — Share Application Window**. The extension opens an integrated terminal and lists available windows with the standalone agent. Copy the chosen ID into the prompt and choose the access level. Linux X11 can enable remote input with xdotool and x11-utils installed. Windows and macOS currently offer window viewing through the Electron capture path and need platform runtime validation. Wayland portal support remains pending.
+
+The command can share the selected VS Code window, another editor, or another application exposed by the workstation agent. The agent and display must run on the same host. The extension is optional for standalone application sharing.
+
+## Build and install
+
+Requires Node.js 24 or newer. Install tmux and build, link, and pair the workstation agent on the same extension host. When using WSL or Remote SSH, install the extension and agent on that remote host.
+
+```sh
+npm ci
+npm run build
+npm run package
+```
+
+Install the generated `remote-code-vscode-0.1.0.vsix` through VS Code's **Extensions — Install from VSIX** command. Run **Remote Code — Share Existing tmux Pane**, choose the existing pane, and select the access level. Stop its sharing terminal process to stop sharing.
+
+This initial extension exposes the tmux adapter inside VS Code. Application windows can be shared through the window command. Dedicated structured integrations for Codex, Copilot, Claude Code, and other assistants remain planned. The standalone agent also works outside VS Code.
 
 ## Related repositories
 
