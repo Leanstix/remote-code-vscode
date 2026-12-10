@@ -8,7 +8,21 @@ An optional extension for richer controls where supported, such as status, quest
 
 ## Status
 
-Foundation only: this repository contains documentation, not an implementation. No platform support or end-to-end functionality has been verified.
+The optional extension offers **Remote Code — Share Existing tmux Pane** through the command palette. Choose a pane and select view-only or remote-input access. The extension launches the paired CLI in a terminal. TypeScript compilation and VSIX packaging pass. Extension-host runtime verification is pending.
+
+## Build and install
+
+Requires Node.js 24 or newer. Install tmux and build, link, and pair the workstation agent on the same extension host. When using WSL or Remote SSH, install the extension and agent on that remote host.
+
+```sh
+npm ci
+npm run build
+npm run package
+```
+
+Install the generated `remote-code-vscode-0.1.0.vsix` through VS Code's **Extensions — Install from VSIX** command. Run **Remote Code — Share Existing tmux Pane**, choose the existing pane, and select the access level. Stop its sharing terminal process to stop sharing.
+
+This initial extension exposes the tmux adapter inside VS Code. Capturing an existing VS Code assistant panel, discovering application windows, and dedicated integrations for Codex, Copilot, Claude Code, and other assistants remain planned. The standalone agent also works outside VS Code.
 
 ## Related repositories
 
