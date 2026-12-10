@@ -8,7 +8,7 @@ An optional extension for richer controls where supported, such as status, quest
 
 ## Status
 
-The optional extension offers **Remote Code — Share Existing tmux Pane** through the command palette. Choose a pane and select view-only or remote-input access. The extension launches the paired CLI in a terminal. TypeScript compilation and VSIX packaging pass. Extension-host runtime verification is pending.
+The optional extension offers **Remote Code — Share Application Window** and **Remote Code — Share Existing tmux Pane** through the command palette. Choose a pane and select view-only or remote-input access. The extension launches the paired CLI in a terminal. TypeScript compilation and VSIX packaging pass. Extension-host runtime verification is pending.
 
 ## Share an application window
 
