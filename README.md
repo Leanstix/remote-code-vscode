@@ -12,7 +12,7 @@ The optional extension offers **Remote Code — Share Application Window** and *
 
 ## Share an application window
 
-Run **Remote Code — Share Application Window**. The extension opens an integrated terminal and lists available windows with the standalone agent. Copy the chosen ID into the prompt and choose the access level. Linux X11 can enable remote input with xdotool and x11-utils installed. Windows and macOS currently offer window viewing through the Electron capture path and need platform runtime validation. Wayland portal support remains pending.
+Run **Remote Code — Share Application Window**. The extension opens an integrated terminal and lists available windows with the standalone agent. Copy the chosen ID into the prompt and choose the access level. Remote input is available on Windows, macOS, and Linux X11. Linux X11 requires xdotool and x11-utils. macOS requires Accessibility and Screen Recording permission. On Wayland, enter `portal:window` and choose one application in the workstation system picker. The agent documents portal backend compatibility. Native capture and input integration tests pass on Windows, macOS, and X11.
 
 The command can share the selected VS Code window, another editor, or another application exposed by the workstation agent. The agent and display must run on the same host. The extension is optional for standalone application sharing.
 
