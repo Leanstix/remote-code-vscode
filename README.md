@@ -12,7 +12,7 @@ The optional extension offers **Remote Code — Share Application Window** and *
 
 ## Share an application window
 
-Run **Remote Code — Share Application Window**. The extension opens an integrated terminal and lists available windows with the standalone agent. Copy the chosen ID into the prompt and choose the access level. Remote input is available on Windows, macOS, and Linux X11. Linux X11 requires xdotool and x11-utils. macOS requires Accessibility and Screen Recording permission. On Wayland, enter `portal:window` and choose one application in the workstation system picker. The agent documents portal backend compatibility. Native capture and input integration tests pass on Windows, macOS, and X11.
+Run **Remote Code — Share Application Window**. The extension opens an integrated terminal and lists available windows with the standalone agent. Copy the chosen ID into the prompt and choose the access level. Remote input is available on Windows, macOS, and Linux X11. Linux X11 requires xdotool, xclip, and x11-utils. macOS requires Accessibility and Screen Recording permission. On Wayland, enter `portal:window` and choose one application in the workstation system picker. The agent documents portal backend compatibility. Native capture and input integration tests pass on Windows, macOS, and X11.
 
 The command can share the selected VS Code window, another editor, or another application exposed by the workstation agent. The agent and display must run on the same host. The extension is optional for standalone application sharing.
 
@@ -29,6 +29,12 @@ npm run package
 Install the generated `remote-code-vscode-0.1.0.vsix` through VS Code's **Extensions — Install from VSIX** command. Run **Remote Code — Share Existing tmux Pane**, choose the existing pane, and select the access level. Stop its sharing terminal process to stop sharing.
 
 This initial extension exposes the tmux adapter inside VS Code. Application windows can be shared through the window command. Dedicated structured integrations for Codex, Copilot, Claude Code, and other assistants remain planned. The standalone agent also works outside VS Code.
+
+## Operational tests
+
+Run `npm test && npm run package`. Tests execute the compiled commands against VS Code API/exec ports, covering cancellation, CLI arguments, access choices, and injection rejection. Real extension-host acceptance remains pending.
+
+See the [shared test catalogue and pending device/desktop acceptance cases](https://github.com/Leanstix/remote-code-server/blob/feat/native-desktop-controls/docs/operational-integrity.md). CI runs on pull requests. Preserve individual micro commits.
 
 ## Related repositories
 
