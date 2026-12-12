@@ -15,7 +15,7 @@ function fixture({input='window:123:0',mode='View only',panes='%3\twork\tEditor'
   showErrorMessage:async message=>errors.push(message),
  }};
  const execFile=()=>{};
- execFile[promisify.custom]=async(...args)=>{execution.push(args);if(failure)throw new Error('tmux unavailable');return {stdout:panes,stderr:''};};
+ execFile[promisify.custom]=async(...args)=>{execution.push(args);if(failure)throw Object.assign(new Error('tmux unavailable'),{code:failure});return {stdout:panes,stderr:''};};
  const exports={};
  vm.runInNewContext(readFileSync(require.resolve('../dist/extension.js'),'utf8'),{exports,require:name=>name==='vscode'?host:name==='node:child_process'?{execFile}:require(name)});
  const context={subscriptions:[]};exports.activate(context);
@@ -63,8 +63,14 @@ for(const options of [{panes:''},{cancelPane:true}]) {
  });
 }
 test('EXT-FAILURE tmux execution errors produce setup guidance without launching commands',async()=>{
- const f=fixture({failure:true});await f.callbacks.get('remoteCode.shareTerminal')();assert.deepEqual(f.commands,[]);assert.equal(f.errors.length,1);assert.match(f.errors[0],/Install tmux and pair/);
+ const f=fixture({failure:'ENOENT'});await f.callbacks.get('remoteCode.shareTerminal')();assert.deepEqual(f.commands,[]);assert.equal(f.errors.length,1);assert.match(f.errors[0],/Install tmux and pair/);
 });
+for(const [label,options] of [['no tmux server is running',{failure:1}],['the pane list is empty',{panes:''}]]) {
+ test(`EXT-GUIDANCE explains that ${label}`,async()=>{
+  const f=fixture(options);await f.callbacks.get('remoteCode.shareTerminal')();
+  assert.deepEqual(f.commands,[]);assert.equal(f.pickers.length,0);assert.equal(f.errors.length,1);assert.match(f.errors[0],/Start your assistant inside tmux/);
+ });
+}
 test('EXT-TITLE pane titles containing separators and Unicode stay complete and are never sent to the shell',async()=>{
  const f=fixture({panes:'%4\tassistant\tPlan\trévision ✳'});await f.callbacks.get('remoteCode.shareTerminal')();
  assert.equal(f.pickers[0][0].label,'assistant · Plan révision ✳');assert.deepEqual(f.commands,['remote-code share --pane %4']);

@@ -29,6 +29,10 @@ export function activate(context: vscode.ExtensionContext) {
         const [id, session, ...title] = line.split('\t');
         return { label: `${session} · ${title.join(' ')}`, description: id, id };
       }).filter(pane => /^%\d+$/.test(pane.id));
+      if (!panes.length) {
+        void vscode.window.showErrorMessage('No tmux panes are running. Start your assistant inside tmux, then share its pane.');
+        return;
+      }
       const pane = await vscode.window.showQuickPick(panes, { title: 'Choose an existing tmux pane to share' });
       if (!pane) return;
       const mode = await vscode.window.showQuickPick(['View only', 'Allow remote input'], {
@@ -38,8 +42,10 @@ export function activate(context: vscode.ExtensionContext) {
       const terminal = vscode.window.createTerminal('Remote Code sharing');
       terminal.show();
       terminal.sendText(`remote-code share --pane ${pane.id}${mode === 'Allow remote input' ? ' --interactive' : ''}`);
-    } catch {
-      void vscode.window.showErrorMessage('Install tmux and pair the Remote Code agent on this extension host first. Linux, macOS, and WSL support tmux.');
+    } catch (error) {
+      void vscode.window.showErrorMessage((error as NodeJS.ErrnoException).code === 'ENOENT'
+        ? 'Install tmux and pair the Remote Code agent on this extension host first. Linux, macOS, and WSL support tmux.'
+        : 'tmux has no running session on this extension host. Start your assistant inside tmux, then share its pane.');
     }
   }));
 }
