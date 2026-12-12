@@ -49,7 +49,7 @@ for(const value of ['window:-1:0','window:1.5:0','window:1:0; touch /tmp/unwante
 for(const mode of ['View only','Allow remote input']) {
  test(`EXT-TMUX attaches to an existing pane in ${mode} mode without creating a session`,async()=>{
   const f=fixture({mode});await f.callbacks.get('remoteCode.shareTerminal')();
-  assert.equal(f.execution.length,1);assert.equal(f.execution[0][0],'tmux');assert.equal(f.execution[0][1][0],'list-panes');
+  assert.equal(f.execution.length,1);assert.equal(f.execution[0][0],'tmux');assert.deepEqual(Array.from(f.execution[0][1]).slice(0,3),['-u','list-panes','-a']);
   assert.deepEqual(f.commands,[`remote-code share --pane %3${mode==='Allow remote input'?' --interactive':''}`]);
  });
 }
@@ -64,4 +64,8 @@ for(const options of [{panes:''},{cancelPane:true}]) {
 }
 test('EXT-FAILURE tmux execution errors produce setup guidance without launching commands',async()=>{
  const f=fixture({failure:true});await f.callbacks.get('remoteCode.shareTerminal')();assert.deepEqual(f.commands,[]);assert.equal(f.errors.length,1);assert.match(f.errors[0],/Install tmux and pair/);
+});
+test('EXT-TITLE pane titles containing separators and Unicode stay complete and are never sent to the shell',async()=>{
+ const f=fixture({panes:'%4\tassistant\tPlan\trévision ✳'});await f.callbacks.get('remoteCode.shareTerminal')();
+ assert.equal(f.pickers[0][0].label,'assistant · Plan révision ✳');assert.deepEqual(f.commands,['remote-code share --pane %4']);
 });

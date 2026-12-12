@@ -24,10 +24,10 @@ export function activate(context: vscode.ExtensionContext) {
   }));
   context.subscriptions.push(vscode.commands.registerCommand('remoteCode.shareTerminal', async () => {
     try {
-      const { stdout } = await execute('tmux', ['list-panes', '-a', '-F', '#{pane_id}\t#{session_name}\t#{pane_title}'], { timeout: 5000 });
+      const { stdout } = await execute('tmux', ['-u', 'list-panes', '-a', '-F', '#{pane_id}\t#{session_name}\t#{pane_title}'], { timeout: 5000 });
       const panes = stdout.trim().split('\n').map(line => {
-        const [id, session, title] = line.split('\t');
-        return { label: `${session} · ${title}`, description: id, id };
+        const [id, session, ...title] = line.split('\t');
+        return { label: `${session} · ${title.join(' ')}`, description: id, id };
       }).filter(pane => /^%\d+$/.test(pane.id));
       const pane = await vscode.window.showQuickPick(panes, { title: 'Choose an existing tmux pane to share' });
       if (!pane) return;
