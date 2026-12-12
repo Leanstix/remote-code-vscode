@@ -29,7 +29,7 @@ npm run package
 
 The `.nvmrc` selects Node 24 for development and packaging. The packaging tool uses a scoped minimatch 11.0.12 override to cover its published security advisories; remove it when `@vscode/vsce` adopts a patched version. Local VSIX packaging does not require the `@vscode/vsce-sign` installer. Its unapproved install-script warning can remain while using the local packaging command; signed publishing requires a separate review of that installer. Deprecation notices from packaging-tool dependencies do not indicate that the extension installation failed.
 
-Install the generated `remote-code-vscode-0.1.0.vsix` through VS Code's **Extensions — Install from VSIX** command. Run **Remote Code — Share Existing tmux Pane**, choose the existing pane, and select the access level. Stop its sharing terminal process to stop sharing.
+Install the generated `remote-code-vscode-0.1.0.vsix` through VS Code's **Extensions — Install from VSIX** command. Run **Remote Code — Share Existing tmux Pane**, choose the existing pane, and select the access level. Run the command again to share more sessions at the same time; each one gets its own named terminal. Stop a sharing terminal's process to stop sharing that session.
 
 This initial extension exposes the tmux adapter inside VS Code. Application windows can be shared through the window command. Dedicated structured integrations for Codex, Copilot, Claude Code, and other assistants remain planned. The standalone agent also works outside VS Code.
 
@@ -37,7 +37,7 @@ This initial extension exposes the tmux adapter inside VS Code. Application wind
 
 Run `npm test && npm run package`. Tests execute the compiled commands against VS Code API/exec ports, covering cancellation, CLI arguments, access choices, and injection rejection. Real extension-host acceptance remains pending.
 
-See the [shared test catalogue and pending device/desktop acceptance cases](https://github.com/Leanstix/remote-code-server/blob/feat/native-desktop-controls/docs/operational-integrity.md). CI runs on pull requests. Preserve individual micro commits.
+See the [shared test catalogue and pending device/desktop acceptance cases](https://github.com/Leanstix/remote-code-server/blob/main/docs/operational-integrity.md). CI runs on pull requests. Preserve individual micro commits.
 
 ## Related repositories
 

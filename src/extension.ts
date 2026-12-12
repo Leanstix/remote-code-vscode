@@ -39,7 +39,7 @@ export function activate(context: vscode.ExtensionContext) {
         title: `Share ${pane.label}`, placeHolder: 'Remote input types into this terminal and can run commands',
       });
       if (!mode) return;
-      const terminal = vscode.window.createTerminal('Remote Code sharing');
+      const terminal = vscode.window.createTerminal(`Remote Code: ${pane.label}`.slice(0, 60));
       terminal.show();
       terminal.sendText(`remote-code share --pane ${pane.id}${mode === 'Allow remote input' ? ' --interactive' : ''}`);
     } catch (error) {

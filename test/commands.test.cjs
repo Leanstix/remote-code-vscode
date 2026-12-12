@@ -5,11 +5,11 @@ const vm=require('node:vm');
 const {promisify}=require('node:util');
 
 function fixture({input='window:123:0',mode='View only',panes='%3\twork\tEditor',failure=false,cancelPane=false}={}) {
- const callbacks=new Map(),commands=[],errors=[],execution=[],pickers=[];
+ const callbacks=new Map(),commands=[],errors=[],execution=[],pickers=[],terminals=[];
  let validation;
  const terminal={show(){},sendText:value=>commands.push(value)};
  const host={commands:{registerCommand:(name,callback)=>{callbacks.set(name,callback);return {dispose(){}};}},window:{
-  createTerminal:()=>terminal,
+  createTerminal:name=>{terminals.push(name);return terminal;},
   showInputBox:async options=>{validation=options.validateInput;return input;},
   showQuickPick:async choices=>{pickers.push(choices);return typeof choices[0]==='string'?mode:cancelPane?undefined:choices[0];},
   showErrorMessage:async message=>errors.push(message),
@@ -19,7 +19,7 @@ function fixture({input='window:123:0',mode='View only',panes='%3\twork\tEditor'
  const exports={};
  vm.runInNewContext(readFileSync(require.resolve('../dist/extension.js'),'utf8'),{exports,require:name=>name==='vscode'?host:name==='node:child_process'?{execFile}:require(name)});
  const context={subscriptions:[]};exports.activate(context);
- return {context,callbacks,commands,errors,execution,pickers,get validation(){return validation;}};
+ return {context,callbacks,commands,errors,execution,pickers,terminals,get validation(){return validation;}};
 }
 
 test('EXT-ACTIVATE registers both commands and their disposal handles',()=>{
@@ -74,4 +74,10 @@ for(const [label,options] of [['no tmux server is running',{failure:1}],['the pa
 test('EXT-TITLE pane titles containing separators and Unicode stay complete and are never sent to the shell',async()=>{
  const f=fixture({panes:'%4\tassistant\tPlan\trévision ✳'});await f.callbacks.get('remoteCode.shareTerminal')();
  assert.equal(f.pickers[0][0].label,'assistant · Plan révision ✳');assert.deepEqual(f.commands,['remote-code share --pane %4']);
+});
+test('EXT-MULTI each shared session gets its own identifiable terminal',async()=>{
+ const f=fixture({panes:`%1\tclaude\t${'Long task '.repeat(20)}`});
+ await f.callbacks.get('remoteCode.shareTerminal')();await f.callbacks.get('remoteCode.shareTerminal')();
+ assert.equal(f.terminals.length,2);assert.equal(f.commands.length,2);
+ for(const name of f.terminals){assert.match(name,/^Remote Code: claude · Long task/);assert.ok(name.length<=60);}
 });
