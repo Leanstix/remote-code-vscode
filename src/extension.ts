@@ -3,24 +3,58 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 
 const execute = promisify(execFile);
-export function activate(context: vscode.ExtensionContext) {
-  context.subscriptions.push(vscode.commands.registerCommand('remoteCode.shareWindow', async () => {
-    const terminal = vscode.window.createTerminal('Remote Code window sharing');
+const windowId = /^(window:\d+:\d+|portal:window)$/;
+const accessModes = ['View only', 'Allow remote input'];
+// Wayland lets only its own picker list windows. It opens once sharing starts.
+const isWayland = () => process.platform === 'linux' && !!(process.env.WAYLAND_DISPLAY || process.env.XDG_SESSION_TYPE === 'wayland');
+
+// Every question stays open when focus moves away, for example to look at a window's title.
+async function chooseWindow() {
+  if (isWayland()) return 'portal:window';
+  try {
+    const { stdout } = await execute('remote-code', ['windows', '--json'], { timeout: 30_000, shell: process.platform === 'win32' });
+    const windows = (JSON.parse(stdout) as { id: string; name: string }[]).filter(window => windowId.test(window.id));
+    if (!windows.length) { void vscode.window.showErrorMessage('No application windows are open on this computer.'); return; }
+    return (await vscode.window.showQuickPick(windows.map(({ id, name }) => ({ label: name, description: id, id })),
+      { title: 'Share an application window', placeHolder: 'Choose the window to share', ignoreFocusOut: true }))?.id;
+  } catch {
+    // VS Code may not see the command on its own PATH, or the agent may be older. The terminal uses the normal shell.
+    const terminal = vscode.window.createTerminal('Remote Code windows');
     terminal.show();
     terminal.sendText('remote-code windows');
-    const id = await vscode.window.showInputBox({
+    return (await vscode.window.showInputBox({
       title: 'Share an application window',
-      prompt: 'Copy the window ID from the Remote Code terminal, for example window:123:0, or portal:window on Wayland',
-      validateInput: value => /^(window:\d+:\d+|portal:window)$/.test(value.trim()) ? undefined : 'Enter an exact window ID',
-    });
+      prompt: 'Copy the window ID from the Remote Code terminal, for example window:123:0',
+      ignoreFocusOut: true,
+      validateInput: value => windowId.test(value.trim()) ? undefined : 'Enter an exact window ID',
+    }))?.trim();
+  }
+}
+
+const settings = () => vscode.workspace.getConfiguration('remoteCode');
+
+export function activate(context: vscode.ExtensionContext) {
+  context.subscriptions.push(vscode.commands.registerCommand('remoteCode.shareWindow', async () => {
+    const id = await chooseWindow();
     if (!id) return;
-    const modes = ['View only', 'Allow remote input'];
-    const mode = await vscode.window.showQuickPick(modes, {
+    const mode = await vscode.window.showQuickPick(accessModes, {
       title: 'Application window access',
       placeHolder: 'Remote input brings the selected application window to the foreground',
+      ignoreFocusOut: true,
     });
     if (!mode) return;
-    terminal.sendText(`remote-code share --window ${id.trim()}${mode === 'Allow remote input' ? ' --interactive' : ''}`);
+    const keepUnlocked = settings().get<boolean>('keepUnlocked') === true;
+    const terminal = vscode.window.createTerminal('Remote Code window sharing');
+    terminal.show();
+    terminal.sendText(`remote-code share --window ${id}${mode === 'Allow remote input' ? ' --interactive' : ''}${keepUnlocked ? ' --keep-unlocked' : ''}`);
+  }));
+  context.subscriptions.push(vscode.commands.registerCommand('remoteCode.toggleKeepUnlocked', async () => {
+    const on = settings().get<boolean>('keepUnlocked') !== true;
+    await settings().update('keepUnlocked', on, vscode.ConfigurationTarget.Global);
+    void vscode.window.showInformationMessage((on
+      ? 'On: this computer stays unlocked while a window you share next is being shared. Anyone at it can use it.'
+      : 'Off: this computer locks itself as usual while you share windows.')
+      + ' Change a window that is already shared from the web or phone app.');
   }));
   context.subscriptions.push(vscode.commands.registerCommand('remoteCode.shareTerminal', async () => {
     try {
@@ -33,10 +67,10 @@ export function activate(context: vscode.ExtensionContext) {
         void vscode.window.showErrorMessage('No tmux panes are running. Start your assistant inside tmux, then share its pane.');
         return;
       }
-      const pane = await vscode.window.showQuickPick(panes, { title: 'Choose an existing tmux pane to share' });
+      const pane = await vscode.window.showQuickPick(panes, { title: 'Choose an existing tmux pane to share', ignoreFocusOut: true });
       if (!pane) return;
-      const mode = await vscode.window.showQuickPick(['View only', 'Allow remote input'], {
-        title: `Share ${pane.label}`, placeHolder: 'Remote input types into this terminal and can run commands',
+      const mode = await vscode.window.showQuickPick(accessModes, {
+        title: `Share ${pane.label}`, placeHolder: 'Remote input types into this terminal and can run commands', ignoreFocusOut: true,
       });
       if (!mode) return;
       const terminal = vscode.window.createTerminal(`Remote Code: ${pane.label}`.slice(0, 60));

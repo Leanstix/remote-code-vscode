@@ -2,7 +2,7 @@
   "name": "remote-code-vscode",
   "displayName": "Remote Code",
   "description": "Share application windows and existing tmux terminals through your paired Remote Code agent.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publisher": "leanstix",
   "private": true,
   "engines": {
@@ -24,8 +24,23 @@
       {
         "command": "remoteCode.shareTerminal",
         "title": "Remote Code: Share Existing tmux Pane"
+      },
+      {
+        "command": "remoteCode.toggleKeepUnlocked",
+        "title": "Remote Code: Toggle Keep Computer Unlocked While Sharing"
       }
-    ]
+    ],
+    "configuration": {
+      "title": "Remote Code",
+      "properties": {
+        "remoteCode.keepUnlocked": {
+          "type": "boolean",
+          "default": false,
+          "scope": "machine",
+          "description": "Stop this computer from locking itself while a window is shared, so you can keep using the window from elsewhere. Anyone at the computer can use it in the meantime. Applies to windows shared from now on and ends when sharing stops."
+        }
+      }
+    }
   },
   "scripts": {
     "build": "tsc",
