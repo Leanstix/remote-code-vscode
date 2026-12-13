@@ -4,7 +4,7 @@ const {readFileSync}=require('node:fs');
 const vm=require('node:vm');
 const {promisify}=require('node:util');
 
-function fixture({input='window:123:0',mode='View only',panes='%3\twork\tEditor',failure=false,cancelPane=false,platform='linux',env={},windows=[{id:'window:123:0',name:'Editor'}],saved={}}= {}) {
+function fixture({input='window:123:0',mode='View only',panes='%3\twork\tEditor',failure=false,cancelPane=false,platform='linux',env={},windows=[{id:'window:123:0',name:'Editor'}],saved={},aiProvider='codex',aiThread='existing-session'}= {}) {
  const callbacks=new Map(),commands=[],errors=[],execution=[],pickers=[],terminals=[],dialogs=[],messages=[],updates=[],providerCommands=[];
  let validation;
  const terminal={show(){},sendText:value=>commands.push(value)};
@@ -12,12 +12,13 @@ function fixture({input='window:123:0',mode='View only',panes='%3\twork\tEditor'
   executeCommand:async command=>{providerCommands.push(command);}},window:{
   createTerminal:name=>{terminals.push(name);return terminal;},
   showInputBox:async options=>{dialogs.push(options);validation=options.validateInput;return input;},
-  showQuickPick:async (choices,options)=>{dialogs.push(options);pickers.push(choices);return typeof choices[0]==='string'?mode:cancelPane?undefined:choices[0];},
+  showQuickPick:async (choices,options)=>{dialogs.push(options);pickers.push(choices);if(options.title==='Share AI session')return choices.find(choice=>choice.id===aiProvider);if(options.title?.endsWith('conversation'))return choices.find(choice=>choice.id===aiThread);return typeof choices[0]==='string'?mode:cancelPane?undefined:choices[0];},
   showInformationMessage:async message=>{messages.push(message);},
   showErrorMessage:async message=>errors.push(message),
- },ConfigurationTarget:{Global:1},workspace:{getConfiguration:section=>({get:key=>saved[section+'.'+key],update:async(key,value,target)=>{updates.push([section+'.'+key,value,target]);saved[section+'.'+key]=value;}})}};
+ },ConfigurationTarget:{Global:1},workspace:{workspaceFolders:[{uri:{fsPath:'/tmp/project'}}],getConfiguration:section=>({get:key=>saved[section+'.'+key],update:async(key,value,target)=>{updates.push([section+'.'+key,value,target]);saved[section+'.'+key]=value;}})}};
  const execFile=()=>{};
  execFile[promisify.custom]=async(...args)=>{execution.push(args);if(args[0]==='remote-code'){
+  if(args[1][0]==='sessions')return {stdout:JSON.stringify([{id:'existing-session',name:'Current task',cwd:'/tmp/project'}]),stderr:''};
   if(windows===null)throw new Error('not found');return {stdout:typeof windows==='string'?windows:JSON.stringify(windows),stderr:''};
  }if(failure)throw Object.assign(new Error('tmux unavailable'),{code:failure});return {stdout:panes,stderr:''};};
  const exports={};
@@ -30,14 +31,15 @@ test('EXT-ACTIVATE registers every command it offers and their disposal handles'
  const f=fixture(),{contributes}=require('../package.json');
  assert.deepEqual([...f.callbacks.keys()].sort(),contributes.commands.map(item=>item.command).sort());assert.equal(f.context.subscriptions.length,4);
 });
-test('EXT-AI-CHAT selects the existing VS Code window for the local panel selector', async () => {
+test('EXT-AI-CHAT connects a selected conversation directly without window capture', async () => {
  const f=fixture();await f.callbacks.get('remoteCode.shareAIChat')();
- assert.deepEqual(f.commands,['remote-code share --window window:123:0 --interactive']);
- assert.deepEqual(f.providerCommands,[]);
+ assert.deepEqual(f.commands,[]);
+ assert.equal(f.terminals[0].shellPath,'remote-code');
+ assert.deepEqual(Array.from(f.terminals[0].shellArgs),['share','--provider','codex','--thread','existing-session','--cwd','/tmp/project']);
 });
-test('EXT-AI-CHAT uses the window picker on Wayland for the existing panel', async () => {
- const f=fixture({env:{WAYLAND_DISPLAY:'wayland-0'}});await f.callbacks.get('remoteCode.shareAIChat')();
- assert.deepEqual(f.commands,['remote-code share --window portal:window --interactive']);
+test('EXT-AI-CHAT can start a new Claude session', async () => {
+ const f=fixture({aiProvider:'claude',aiThread:'new'});await f.callbacks.get('remoteCode.shareAIChat')();
+ assert.deepEqual(Array.from(f.terminals[0].shellArgs),['share','--provider','claude','--thread','new','--cwd','/tmp/project']);
 });
 const share='remoteCode.shareWindow',toggle='remoteCode.toggleKeepUnlocked';
 for(const mode of ['View only','Allow remote input']) {

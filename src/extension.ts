@@ -35,14 +35,28 @@ const settings = () => vscode.workspace.getConfiguration('remoteCode');
 
 async function shareAIChat() {
   try {
-    const id = await chooseWindow();
-    if (!id) return;
-    const keepUnlocked = settings().get<boolean>('keepUnlocked') === true;
-    const terminal = vscode.window.createTerminal('Remote Code AI panel');
+    const provider = await vscode.window.showQuickPick([
+      { label: 'Codex', id: 'codex' }, { label: 'Claude Code', id: 'claude' },
+    ], { title: 'Share AI session', ignoreFocusOut: true });
+    if (!provider) return;
+    const cwd = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+    if (!cwd) throw new Error('Open the project folder whose AI session you want to share.');
+    const { stdout } = await execute('remote-code', ['sessions', '--provider', provider.id, '--cwd', cwd, '--json'], { timeout: 25_000, maxBuffer: 1_000_000 });
+    const sessions = (JSON.parse(stdout) as { id: string; name: string; cwd: string }[]).filter(session => /^[a-zA-Z0-9_-]+$/.test(session.id));
+    const selected = await vscode.window.showQuickPick([
+      { label: 'Start a new session', id: 'new', description: cwd },
+      ...sessions.map(session => ({ label: session.name, id: session.id, description: session.id })),
+    ], { title: `Share ${provider.label} conversation`, placeHolder: 'Choose the conversation to continue remotely', ignoreFocusOut: true });
+    if (!selected) return;
+    const terminal = vscode.window.createTerminal({
+      name: `Remote Code: ${provider.label} session`, shellPath: 'remote-code',
+      shellArgs: ['share', '--provider', provider.id, '--thread', selected.id, '--cwd', cwd],
+      cwd,
+    });
     terminal.show();
-    terminal.sendText(`remote-code share --window ${id} --interactive${keepUnlocked ? ' --keep-unlocked' : ''}`);
   } catch (error) {
-    void vscode.window.showErrorMessage((error as Error).message);
+    const failure = error as Error & { stderr?: string };
+    void vscode.window.showErrorMessage(failure.stderr?.trim() || failure.message);
   }
 }
 
