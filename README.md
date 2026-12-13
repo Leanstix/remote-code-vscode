@@ -8,7 +8,7 @@ An optional extension for richer controls where supported, such as status, quest
 
 ## Status
 
-The command palette offers **Remote Code: Share AI Chat**, **Remote Code: Select AI Panel**, **Remote Code: Share Existing tmux Pane**, and **Remote Code: Toggle Keep Computer Unlocked While Sharing**. The extension launches the paired workstation agent in a terminal. Choose view-only access or allow remote input when starting a share.
+The command palette offers **Remote Code: Share AI Workspace**, **Remote Code: Select AI Panel**, **Remote Code: Share Existing tmux Pane**, and **Remote Code: Toggle Keep Computer Unlocked While Sharing**. The extension launches the paired workstation agent in a terminal. Choose view-only access or allow remote input when starting a share.
 
 ## Share an application window
 
@@ -35,11 +35,11 @@ npm run package
 
 The `.nvmrc` selects Node 24 for development and packaging. The packaging tool uses a scoped minimatch 11.0.12 override to cover its published security advisories; remove it when `@vscode/vsce` adopts a patched version. Local VSIX packaging does not require the `@vscode/vsce-sign` installer. Its unapproved install-script warning can remain while using the local packaging command; signed publishing requires a separate review of that installer. Deprecation notices from packaging-tool dependencies do not indicate that the extension installation failed.
 
-Install the generated `remote-code-vscode-0.3.1.vsix` through VS Code's **Extensions — Install from VSIX** command. Run **Remote Code — Share Existing tmux Pane**, choose the existing pane, and select the access level. Run the command again to share more sessions at the same time; each one gets its own named terminal. Stop a sharing terminal's process to stop sharing that session.
+Install the generated `remote-code-vscode-0.4.0.vsix` through VS Code's **Extensions — Install from VSIX** command. Run **Remote Code — Share Existing tmux Pane**, choose the existing pane, and select the access level. Run the command again to share more sessions at the same time; each one gets its own named terminal. Stop a sharing terminal's process to stop sharing that session.
 
 ## Share an AI session
 
-Run **Remote Code: Share AI Chat**, choose **Codex** or **Claude Code**, then select an existing project conversation or **Start a new session**. The shared source is labelled **AI session** on the web and Android. The message box submits complete prompts, and the text view shows conversation history, responses, command output and status.
+Run **Remote Code: Share AI Workspace** once for the current project. The web and phone workspace lists both providers and offers **New Claude Code**, **New Codex**, and existing conversations. No provider or conversation selection is needed on the computer. Opened conversations stay independently shared; use **AI workspace** to return and switch. The shared source is labelled **AI session** on the web and Android. The message box submits complete prompts, and the text view shows conversation history, responses, command output and status.
 
 Use `/new` to start a fresh conversation in the same project, or `/stop` to interrupt the current response. Approval requests show `/approve <id>` and `/decline <id>`. Codex questions show an `/answer` command with the required question IDs.
 
