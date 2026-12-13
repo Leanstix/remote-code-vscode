@@ -35,12 +35,14 @@ npm run package
 
 The `.nvmrc` selects Node 24 for development and packaging. The packaging tool uses a scoped minimatch 11.0.12 override to cover its published security advisories; remove it when `@vscode/vsce` adopts a patched version. Local VSIX packaging does not require the `@vscode/vsce-sign` installer. Its unapproved install-script warning can remain while using the local packaging command; signed publishing requires a separate review of that installer. Deprecation notices from packaging-tool dependencies do not indicate that the extension installation failed.
 
-Install the generated `remote-code-vscode-0.2.2.vsix` through VS Code's **Extensions — Install from VSIX** command. Run **Remote Code — Share Existing tmux Pane**, choose the existing pane, and select the access level. Run the command again to share more sessions at the same time; each one gets its own named terminal. Stop a sharing terminal's process to stop sharing that session.
+Install the generated `remote-code-vscode-0.3.0.vsix` through VS Code's **Extensions — Install from VSIX** command. Run **Remote Code — Share Existing tmux Pane**, choose the existing pane, and select the access level. Run the command again to share more sessions at the same time; each one gets its own named terminal. Stop a sharing terminal's process to stop sharing that session.
 
-## Share an AI chat
+## Share an AI session
 
-Run **Remote Code: Share AI Chat** and choose your existing VS Code window. On GNOME, select it in the system picker and turn on **Allow Remote Interaction**. A local preview opens. Drag around the AI section, including the Chat, Claude Code and Codex tabs, the conversation, and the message input. Press **Share selected panel**.
+Run **Remote Code: Share AI Chat**, choose **Codex** or **Claude Code**, then select an existing project conversation or **Start a new session**. The shared source is labelled **AI session** on the web and Android. The message box submits complete prompts, and the text view shows conversation history, responses, command output and status.
 
-The agent crops the image before it leaves the workstation. Remote clicks and gestures map back into that selected section. Keep the panel in the same position and at the same width. Changing the window size stops sharing and requires a fresh selection. Cancel closes the preview without publishing a source.
+Use `/new` to start a fresh conversation in the same project, or `/stop` to interrupt the current response. Approval requests show `/approve <id>` and `/decline <id>`. Codex questions show an `/answer` command with the required question IDs.
 
-Use **Remote Code: Share Existing tmux Pane** for a Codex or Claude Code CLI session running inside tmux.
+Codex connects to the local app-server control socket. Start it with `codex app-server daemon start` if it is unavailable. Claude Code uses its installed CLI or the binary bundled with its VS Code extension and keeps the same session ID when resuming. The bridge uses the local provider's existing sign-in. Remote Code keeps conversations in the provider's local session store. The VS Code provider determines when its own panel refreshes an externally continued session. Copilot Chat support remains pending.
+
+The older **Select AI Panel** command remains available for image capture. **Share AI Chat** uses the session's text protocol.
