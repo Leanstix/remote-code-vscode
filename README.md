@@ -8,7 +8,7 @@ An optional extension for richer controls where supported, such as status, quest
 
 ## Status
 
-The command palette offers **Remote Code: Share AI Chat**, **Remote Code: Share Application Window**, **Remote Code: Share Existing tmux Pane**, and **Remote Code: Toggle Keep Computer Unlocked While Sharing**. The extension launches the paired workstation agent in a terminal. Choose view-only access or allow remote input when starting a share.
+The command palette offers **Remote Code: Share AI Chat**, **Remote Code: Select AI Panel**, **Remote Code: Share Existing tmux Pane**, and **Remote Code: Toggle Keep Computer Unlocked While Sharing**. The extension launches the paired workstation agent in a terminal. Choose view-only access or allow remote input when starting a share.
 
 ## Share an application window
 
@@ -35,29 +35,12 @@ npm run package
 
 The `.nvmrc` selects Node 24 for development and packaging. The packaging tool uses a scoped minimatch 11.0.12 override to cover its published security advisories; remove it when `@vscode/vsce` adopts a patched version. Local VSIX packaging does not require the `@vscode/vsce-sign` installer. Its unapproved install-script warning can remain while using the local packaging command; signed publishing requires a separate review of that installer. Deprecation notices from packaging-tool dependencies do not indicate that the extension installation failed.
 
-Install the generated `remote-code-vscode-0.2.1.vsix` through VS Code's **Extensions — Install from VSIX** command. Run **Remote Code — Share Existing tmux Pane**, choose the existing pane, and select the access level. Run the command again to share more sessions at the same time; each one gets its own named terminal. Stop a sharing terminal's process to stop sharing that session.
+Install the generated `remote-code-vscode-0.2.2.vsix` through VS Code's **Extensions — Install from VSIX** command. Run **Remote Code — Share Existing tmux Pane**, choose the existing pane, and select the access level. Run the command again to share more sessions at the same time; each one gets its own named terminal. Stop a sharing terminal's process to stop sharing that session.
 
 ## Share an AI chat
 
-Run **Remote Code: Share AI Chat** from a local VS Code window and choose **Codex**, **Claude Code**, or **Copilot Chat**. The extension opens the provider's chat in a detached VS Code window. Choose that chat window and open it from Remote Code on the web or Android. The editor, Explorer, and integrated terminal stay in the main VS Code window. Keep the detached window dedicated to chat while sharing. You can send follow-ups and use the provider's available new-chat and history controls there.
+Run **Remote Code: Share AI Chat** and choose your existing VS Code window. On GNOME, select it in the system picker and turn on **Allow Remote Interaction**. A local preview opens. Drag around the AI section, including the Chat, Claude Code and Codex tabs, the conversation, and the message input. Press **Share selected panel**.
 
-On GNOME Wayland, run `remote-code setup` once, sign out and back in, then choose the detached chat in the system picker. Turn on **Allow Remote Interaction** for remote typing and **Allow Clipboard Access** when shown for multiline paste. If GNOME finds more than one window of the selected size, resize the chat and retry. Copilot Chat can move the current Chat view into the detached window. Codex opens a separate chat tab, and Claude Code uses its own **Open in New Window** command.
+The agent crops the image before it leaves the workstation. Remote clicks and gestures map back into that selected section. Keep the panel in the same position and at the same width. Changing the window size stops sharing and requires a fresh selection. Cancel closes the preview without publishing a source.
 
-The standalone agent also works outside VS Code. Use **Remote Code: Share Existing tmux Pane** for a Codex or Claude Code CLI session running inside tmux.
-
-## Operational tests
-
-Run `npm test && npm run package`. Tests execute the compiled commands against VS Code API/exec ports, covering cancellation, CLI arguments, access choices, and injection rejection. Real extension-host acceptance remains pending.
-
-See the [shared test catalogue and pending device/desktop acceptance cases](https://github.com/Leanstix/remote-code-server/blob/main/docs/operational-integrity.md). CI runs on pull requests. Preserve individual micro commits.
-
-## Related repositories
-
-- [remote-code-web](https://github.com/Leanstix/remote-code-web)
-- [remote-code-android](https://github.com/Leanstix/remote-code-android)
-- [remote-code-server](https://github.com/Leanstix/remote-code-server)
-- [remote-code-agent](https://github.com/Leanstix/remote-code-agent)
-
-## License
-
-License selection is pending. No open-source license has been granted yet.
+Use **Remote Code: Share Existing tmux Pane** for a Codex or Claude Code CLI session running inside tmux.

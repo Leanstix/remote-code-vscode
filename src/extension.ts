@@ -1,7 +1,6 @@
 import * as vscode from 'vscode';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { setTimeout } from 'node:timers/promises';
 
 const execute = promisify(execFile);
 const windowId = /^(window:\d+:\d+|portal:window)$/;
@@ -34,69 +33,16 @@ async function chooseWindow() {
 
 const settings = () => vscode.workspace.getConfiguration('remoteCode');
 
-const aiProviders = ['Codex', 'Claude Code', 'Copilot Chat'] as const;
-type AIProvider = typeof aiProviders[number];
-
-async function aiWindows() {
-  const { stdout } = await execute('remote-code', ['windows', '--ai-panel', '--json'], { timeout: 20_000, shell: process.platform === 'win32' });
-  const allowed = isWayland() ? /^gnome:\d+$/ : /^window:\d+:\d+$/;
-  return (JSON.parse(stdout) as { id: string; name: string }[]).filter(window => allowed.test(window.id));
-}
-
-async function openChatWindow(provider: AIProvider) {
-  const run = (command: string) => vscode.commands.executeCommand(command);
-  if (provider === 'Claude Code') {
-    if (!vscode.extensions.getExtension('anthropic.claude-code')) throw new Error('Install the Claude Code extension in this VS Code window.');
-    await run('claude-vscode.window.open');
-  } else if (provider === 'Copilot Chat') {
-    await run('workbench.action.chat.open');
-    await run('workbench.action.chat.openInNewWindow');
-  } else {
-    if (!vscode.extensions.getExtension('openai.chatgpt')) throw new Error('Install the Codex extension in this VS Code window.');
-    const groups = vscode.window.tabGroups;
-    const before = new Set(groups.all.flatMap(group => group.tabs));
-    await run('chatgpt.newCodexPanel');
-    // Codex creates the editor asynchronously. Only move the provider's new tab.
-    for (let attempt = 0; attempt < 40; attempt++) {
-      const tab = groups.activeTabGroup.activeTab;
-      const input = tab?.input as { viewType?: string } | undefined;
-      if (tab && !before.has(tab) && (input?.viewType === 'chatgpt.conversationEditor' || input?.viewType === 'chatgpt.panelView')) {
-        await run('workbench.action.moveEditorToNewWindow');
-        return;
-      }
-      await setTimeout(100);
-    }
-    throw new Error('Codex did not open a new chat tab. Open its sidebar and try again.');
-  }
-}
-
 async function shareAIChat() {
   try {
-    if (vscode.env.remoteName) throw new Error('Run Share AI Chat from a local VS Code window. Remote workspaces can share an existing tmux pane.');
-    const choice = await vscode.window.showQuickPick(aiProviders.map(label => ({ label })), { title: 'Share AI Chat', ignoreFocusOut: true });
-    if (!choice) return;
-    const provider = choice.label;
-    const mode = await vscode.window.showQuickPick(accessModes, { title: `Share ${provider}`, ignoreFocusOut: true });
-    if (!mode) return;
-    const before = new Set((await aiWindows()).map(window => window.id));
-    await openChatWindow(provider);
-    let opened: Awaited<ReturnType<typeof aiWindows>> = [];
-    for (let attempt = 0; attempt < 16 && !opened.length; attempt++) {
-      if (attempt) await setTimeout(200);
-      opened = (await aiWindows()).filter(window => !before.has(window.id) && window.name.trim());
-    }
-    if (!opened.length) throw new Error(`${provider} did not open a detached window. No window was shared.`);
-    const selected = await vscode.window.showQuickPick(opened.map(window => ({ ...window, label: window.name })), {
-      title: `Choose the detached ${provider} chat window`, placeHolder: 'Select the window that contains only the chat', ignoreFocusOut: true,
-    });
-    if (!selected) return;
+    const id = await chooseWindow();
+    if (!id) return;
     const keepUnlocked = settings().get<boolean>('keepUnlocked') === true;
-    const terminal = vscode.window.createTerminal(`Remote Code: ${provider} chat`);
-    terminal.show(true);
-    terminal.sendText(`remote-code share --window ${selected.id}${mode === 'Allow remote input' ? ' --interactive' : ''}${keepUnlocked ? ' --keep-unlocked' : ''}`);
+    const terminal = vscode.window.createTerminal('Remote Code AI panel');
+    terminal.show();
+    terminal.sendText(`remote-code share --window ${id} --interactive${keepUnlocked ? ' --keep-unlocked' : ''}`);
   } catch (error) {
-    const failure = error as Error & { stderr?: string };
-    void vscode.window.showErrorMessage(failure.stderr?.trim() || failure.message);
+    void vscode.window.showErrorMessage((error as Error).message);
   }
 }
 
