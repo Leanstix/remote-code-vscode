@@ -8,7 +8,7 @@ function fixture({input='window:123:0',mode='View only',panes='%3\twork\tEditor'
  const callbacks=new Map(),commands=[],errors=[],execution=[],pickers=[],terminals=[],dialogs=[],messages=[],updates=[],providerCommands=[];
  let validation;
  const terminal={show(){},sendText:value=>commands.push(value)};
- const host={commands:{registerCommand:(name,callback)=>{callbacks.set(name,callback);return {dispose(){}};},
+ const host={extensions:{getExtension:()=>({extensionPath:'/tmp/codex-extension'})},commands:{registerCommand:(name,callback)=>{callbacks.set(name,callback);return {dispose(){}};},
   executeCommand:async command=>{providerCommands.push(command);}},window:{
   createTerminal:name=>{terminals.push(name);return terminal;},
   showInputBox:async options=>{dialogs.push(options);validation=options.validateInput;return input;},
@@ -18,6 +18,7 @@ function fixture({input='window:123:0',mode='View only',panes='%3\twork\tEditor'
  },ConfigurationTarget:{Global:1},workspace:{workspaceFolders:[{uri:{fsPath:'/tmp/project'}}],getConfiguration:section=>({get:key=>saved[section+'.'+key],update:async(key,value,target)=>{updates.push([section+'.'+key,value,target]);saved[section+'.'+key]=value;}})}};
  const execFile=()=>{};
  execFile[promisify.custom]=async(...args)=>{execution.push(args);if(args[0]==='remote-code'){
+  if(args[1][0]==='codex-bridge')return {stdout:JSON.stringify({executable:'/tmp/codex-shared'}),stderr:''};
   if(args[1][0]==='sessions')return {stdout:JSON.stringify([{id:'existing-session',name:'Current task',cwd:'/tmp/project'}]),stderr:''};
   if(windows===null)throw new Error('not found');return {stdout:typeof windows==='string'?windows:JSON.stringify(windows),stderr:''};
  }if(failure)throw Object.assign(new Error('tmux unavailable'),{code:failure});return {stdout:panes,stderr:''};};
@@ -35,6 +36,7 @@ test('EXT-AI-CHAT connects a selected conversation directly without window captu
  const f=fixture();await f.callbacks.get('remoteCode.shareAIChat')();
  assert.deepEqual(f.commands,[]);
  assert.equal(f.terminals[0].shellPath,'remote-code');
+ assert.ok(f.updates.some(update=>update[0]==='chatgpt.cliExecutable'&&update[1]==='/tmp/codex-shared'));
  assert.deepEqual(Array.from(f.terminals[0].shellArgs),['share','--provider','codex','--thread','existing-session','--cwd','/tmp/project']);
 });
 test('EXT-AI-CHAT can start a new Claude session', async () => {

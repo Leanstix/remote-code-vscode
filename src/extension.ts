@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { execFile } from 'node:child_process';
+import { join } from 'node:path';
 import { promisify } from 'node:util';
 
 const execute = promisify(execFile);
@@ -33,12 +34,29 @@ async function chooseWindow() {
 
 const settings = () => vscode.workspace.getConfiguration('remoteCode');
 
+async function connectCodexIde() {
+  const extension = vscode.extensions.getExtension('openai.chatgpt');
+  if (!extension) throw new Error('Install the Codex extension in this VS Code window.');
+  const configuration = vscode.workspace.getConfiguration('chatgpt');
+  const configured = configuration.get<string>('cliExecutable');
+  const architecture = process.arch === 'arm64' ? 'aarch64' : 'x86_64';
+  const bundled = join(extension.extensionPath, 'bin', `${process.platform}-${architecture}`, process.platform === 'win32' ? 'codex.exe' : 'codex');
+  const executable = configured && !configured.endsWith('/codex-shared') ? configured : bundled;
+  const { stdout } = await execute('remote-code', ['codex-bridge', '--executable', executable, '--json'], { timeout: 5000 });
+  const bridge = JSON.parse(stdout).executable;
+  if (configured === bridge) return;
+  await configuration.update('cliExecutable', bridge, vscode.ConfigurationTarget.Global);
+  const choice = await vscode.window.showInformationMessage('Codex is configured for shared sessions. Reload this VS Code window once to activate the connection.', 'Reload VS Code');
+  if (choice === 'Reload VS Code') await vscode.commands.executeCommand('workbench.action.reloadWindow');
+}
+
 async function shareAIChat() {
   try {
     const provider = await vscode.window.showQuickPick([
       { label: 'Codex', id: 'codex' }, { label: 'Claude Code', id: 'claude' },
     ], { title: 'Share AI session', ignoreFocusOut: true });
     if (!provider) return;
+    if (provider.id === 'codex') await connectCodexIde();
     const cwd = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
     if (!cwd) throw new Error('Open the project folder whose AI session you want to share.');
     const { stdout } = await execute('remote-code', ['sessions', '--provider', provider.id, '--cwd', cwd, '--json'], { timeout: 25_000, maxBuffer: 1_000_000 });
