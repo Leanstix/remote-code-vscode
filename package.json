@@ -1,8 +1,8 @@
 {
   "name": "remote-code-vscode",
   "displayName": "Remote Code",
-  "description": "Share application windows and existing tmux terminals through your paired Remote Code agent.",
-  "version": "0.2.0",
+  "description": "Share AI chats, application windows, and existing tmux terminals through your paired Remote Code agent.",
+  "version": "0.2.1",
   "publisher": "leanstix",
   "private": true,
   "engines": {
@@ -17,6 +17,10 @@
   "main": "./dist/extension.js",
   "contributes": {
     "commands": [
+      {
+        "command": "remoteCode.shareAIChat",
+        "title": "Remote Code: Share AI Chat"
+      },
       {
         "command": "remoteCode.shareWindow",
         "title": "Remote Code: Share Application Window"

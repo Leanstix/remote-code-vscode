@@ -4,28 +4,62 @@ const {readFileSync}=require('node:fs');
 const vm=require('node:vm');
 const {promisify}=require('node:util');
 
-function fixture({input='window:123:0',mode='View only',panes='%3\twork\tEditor',failure=false,cancelPane=false,platform='linux',env={},windows=[{id:'window:123:0',name:'Editor'}],saved={}}={}) {
- const callbacks=new Map(),commands=[],errors=[],execution=[],pickers=[],terminals=[],dialogs=[],messages=[],updates=[];
+function fixture({input='window:123:0',mode='View only',panes='%3\twork\tEditor',failure=false,cancelPane=false,platform='linux',env={},windows=[{id:'window:123:0',name:'Editor'}],saved={},provider,detached=[{id:'window:456:0',name:'Chat'}],missingAgent=false}= {}) {
+ const callbacks=new Map(),commands=[],errors=[],execution=[],pickers=[],terminals=[],dialogs=[],messages=[],updates=[],providerCommands=[];
+ const group={tabs:[{input:{}}]};group.activeTab=group.tabs[0];
+ let enumerations=0;
  let validation;
  const terminal={show(){},sendText:value=>commands.push(value)};
- const host={commands:{registerCommand:(name,callback)=>{callbacks.set(name,callback);return {dispose(){}};}},window:{
+ const host={env:{},extensions:{getExtension:()=>({})},commands:{registerCommand:(name,callback)=>{callbacks.set(name,callback);return {dispose(){}};},
+  executeCommand:async command=>{providerCommands.push(command);if(command==='chatgpt.newCodexPanel')group.activeTab={input:{viewType:'chatgpt.conversationEditor'}};}},window:{
+  tabGroups:{all:[group],activeTabGroup:group},
   createTerminal:name=>{terminals.push(name);return terminal;},
   showInputBox:async options=>{dialogs.push(options);validation=options.validateInput;return input;},
-  showQuickPick:async (choices,options)=>{dialogs.push(options);pickers.push(choices);return typeof choices[0]==='string'?mode:cancelPane?undefined:choices[0];},
+  showQuickPick:async (choices,options)=>{dialogs.push(options);pickers.push(choices);return options.title==='Share AI Chat'?choices.find(choice=>choice.label===provider):typeof choices[0]==='string'?mode:cancelPane?undefined:choices[0];},
   showInformationMessage:async message=>{messages.push(message);},
   showErrorMessage:async message=>errors.push(message),
  },ConfigurationTarget:{Global:1},workspace:{getConfiguration:section=>({get:key=>saved[section+'.'+key],update:async(key,value,target)=>{updates.push([section+'.'+key,value,target]);saved[section+'.'+key]=value;}})}};
  const execFile=()=>{};
- execFile[promisify.custom]=async(...args)=>{execution.push(args);if(args[0]==='remote-code'){if(windows===null)throw new Error('not found');return {stdout:typeof windows==='string'?windows:JSON.stringify(windows),stderr:''};}if(failure)throw Object.assign(new Error('tmux unavailable'),{code:failure});return {stdout:panes,stderr:''};};
+ execFile[promisify.custom]=async(...args)=>{execution.push(args);if(args[0]==='remote-code'){
+  if(args[1].includes('--ai-panel')) {
+   if(missingAgent) throw Object.assign(new Error('Agent unavailable'),{stderr:'Run remote-code setup on the GNOME desktop.'});
+   return {stdout:JSON.stringify(enumerations++ ? [...windows,...detached] : windows),stderr:''};
+  }
+  if(windows===null)throw new Error('not found');return {stdout:typeof windows==='string'?windows:JSON.stringify(windows),stderr:''};
+ }if(failure)throw Object.assign(new Error('tmux unavailable'),{code:failure});return {stdout:panes,stderr:''};};
  const exports={};
- vm.runInNewContext(readFileSync(require.resolve('../dist/extension.js'),'utf8'),{exports,process:{platform,env},require:name=>name==='vscode'?host:name==='node:child_process'?{execFile}:require(name)});
+ vm.runInNewContext(readFileSync(require.resolve('../dist/extension.js'),'utf8'),{exports,process:{platform,env},require:name=>name==='vscode'?host:name==='node:child_process'?{execFile}:name==='node:timers/promises'?{setTimeout:async()=>{}}:require(name)});
  const context={subscriptions:[]};exports.activate(context);
- return {context,callbacks,commands,dialogs,messages,updates,saved,errors,execution,pickers,terminals,get validation(){return validation;}};
+ return {context,callbacks,commands,dialogs,messages,updates,saved,errors,execution,pickers,terminals,providerCommands,get validation(){return validation;}};
 }
 
 test('EXT-ACTIVATE registers every command it offers and their disposal handles',()=>{
  const f=fixture(),{contributes}=require('../package.json');
- assert.deepEqual([...f.callbacks.keys()].sort(),contributes.commands.map(item=>item.command).sort());assert.equal(f.context.subscriptions.length,3);
+ assert.deepEqual([...f.callbacks.keys()].sort(),contributes.commands.map(item=>item.command).sort());assert.equal(f.context.subscriptions.length,4);
+});
+for (const [provider,commands] of [
+ ['Codex',['chatgpt.newCodexPanel','workbench.action.moveEditorToNewWindow']],
+ ['Claude Code',['claude-vscode.window.open']],
+ ['Copilot Chat',['workbench.action.chat.open','workbench.action.chat.openInNewWindow']],
+]) {
+ test(`EXT-AI-CHAT detaches ${provider} and offers only the new window`,async()=>{
+  const f=fixture({provider,mode:'Allow remote input'});await f.callbacks.get('remoteCode.shareAIChat')();
+  assert.deepEqual(f.providerCommands,commands);
+  assert.deepEqual(f.commands,['remote-code share --window window:456:0 --interactive']);
+  assert.equal(f.pickers[2].length,1);assert.equal(f.pickers[2][0].id,'window:456:0');
+ });
+}
+test('EXT-AI-CHAT targets an exact GNOME window and keeps the existing IDE out of the chooser',async()=>{
+ const f=fixture({provider:'Claude Code',env:{WAYLAND_DISPLAY:'w'},windows:[{id:'gnome:1',name:'VS Code'}],detached:[{id:'gnome:2',name:'Claude Code'}]});
+ await f.callbacks.get('remoteCode.shareAIChat')();assert.deepEqual(f.commands,['remote-code share --window gnome:2']);
+});
+test('EXT-AI-CHAT never falls back to sharing the IDE when the popup cannot be identified',async()=>{
+ const f=fixture({provider:'Codex',detached:[]});await f.callbacks.get('remoteCode.shareAIChat')();
+ assert.deepEqual(f.commands,[]);assert.match(f.errors[0],/did not open a detached window/);
+});
+test('EXT-AI-CHAT shows the agent setup message before opening a chat when GNOME identification is unavailable',async()=>{
+ const f=fixture({provider:'Codex',missingAgent:true});await f.callbacks.get('remoteCode.shareAIChat')();
+ assert.deepEqual(f.providerCommands,[]);assert.deepEqual(f.commands,[]);assert.match(f.errors[0],/remote-code setup/);
 });
 const share='remoteCode.shareWindow',toggle='remoteCode.toggleKeepUnlocked';
 for(const mode of ['View only','Allow remote input']) {
