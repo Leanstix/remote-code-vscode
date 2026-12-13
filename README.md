@@ -8,11 +8,17 @@ An optional extension for richer controls where supported, such as status, quest
 
 ## Status
 
-The optional extension offers **Remote Code — Share Application Window** and **Remote Code — Share Existing tmux Pane** through the command palette. Choose a pane and select view-only or remote-input access. The extension launches the paired CLI in a terminal. TypeScript compilation and VSIX packaging pass. Extension-host runtime verification is pending.
+The optional extension offers **Remote Code — Share Application Window**, **Remote Code — Share Existing tmux Pane** and **Remote Code — Toggle Keep Computer Unlocked While Sharing** through the command palette. Choose a pane and select view-only or remote-input access. The extension launches the paired CLI in a terminal. TypeScript compilation and VSIX packaging pass. Extension-host runtime verification is pending.
 
 ## Share an application window
 
-Run **Remote Code — Share Application Window**. The extension opens an integrated terminal and lists available windows with the standalone agent. Copy the chosen ID into the prompt and choose the access level. Remote input is available on Windows, macOS, and Linux X11. Linux X11 requires xdotool, xclip, and x11-utils. macOS requires Accessibility and Screen Recording permission. On Wayland, enter `portal:window` and choose one application in the workstation system picker. The agent documents portal backend compatibility. Native capture and input integration tests pass on Windows, macOS, and X11.
+Run **Remote Code — Share Application Window**, choose a window from the list, then choose the access level. On Wayland there is no list: choose the access level, then pick the window in the system picker and turn on **Allow Remote Interaction** there. If the extension cannot run the agent itself, it lists the windows in a terminal and asks for the ID. Questions stay open while you look at other windows.
+
+Remote input is available on Windows, macOS, and Linux. X11 requires xdotool, xclip, and x11-utils. macOS requires Accessibility and Screen Recording permission. On GNOME, run `remote-code setup` once so the shared window can come to the front. The agent documents portal backend compatibility.
+
+### Keep the computer unlocked
+
+A locked computer refuses input to shared windows. **Remote Code — Toggle Keep Computer Unlocked While Sharing** stops it from locking itself while a window is shared. It is off by default, because anyone at the computer can use it in the meantime. The choice is saved as the `remoteCode.keepUnlocked` setting, which an opened project cannot change, and applies to windows you share afterwards. For a window that is already shared, use the lock button in the web or phone app. Shared terminals work while the computer is locked.
 
 The command can share the selected VS Code window, another editor, or another application exposed by the workstation agent. The agent and display must run on the same host. The extension is optional for standalone application sharing.
 
@@ -29,7 +35,7 @@ npm run package
 
 The `.nvmrc` selects Node 24 for development and packaging. The packaging tool uses a scoped minimatch 11.0.12 override to cover its published security advisories; remove it when `@vscode/vsce` adopts a patched version. Local VSIX packaging does not require the `@vscode/vsce-sign` installer. Its unapproved install-script warning can remain while using the local packaging command; signed publishing requires a separate review of that installer. Deprecation notices from packaging-tool dependencies do not indicate that the extension installation failed.
 
-Install the generated `remote-code-vscode-0.1.0.vsix` through VS Code's **Extensions — Install from VSIX** command. Run **Remote Code — Share Existing tmux Pane**, choose the existing pane, and select the access level. Run the command again to share more sessions at the same time; each one gets its own named terminal. Stop a sharing terminal's process to stop sharing that session.
+Install the generated `remote-code-vscode-0.2.0.vsix` through VS Code's **Extensions — Install from VSIX** command. Run **Remote Code — Share Existing tmux Pane**, choose the existing pane, and select the access level. Run the command again to share more sessions at the same time; each one gets its own named terminal. Stop a sharing terminal's process to stop sharing that session.
 
 This initial extension exposes the tmux adapter inside VS Code. Application windows can be shared through the window command. Dedicated structured integrations for Codex, Copilot, Claude Code, and other assistants remain planned. The standalone agent also works outside VS Code.
 
