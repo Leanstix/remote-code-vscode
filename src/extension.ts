@@ -5,7 +5,7 @@ import { promisify } from 'node:util';
 
 const execute = promisify(execFile);
 const windowId = /^(window:\d+:\d+|portal:window)$/;
-const accessModes = ['View only', 'Allow remote input'];
+const accessModes = ['Watch only', 'Allow control'];
 // Wayland lets only its own picker list windows. It opens once sharing starts.
 const isWayland = () => process.platform === 'linux' && !!(process.env.WAYLAND_DISPLAY || process.env.XDG_SESSION_TYPE === 'wayland');
 
@@ -72,15 +72,15 @@ export function activate(context: vscode.ExtensionContext) {
     const id = await chooseWindow();
     if (!id) return;
     const mode = await vscode.window.showQuickPick(accessModes, {
-      title: 'Application window access',
-      placeHolder: 'Remote input brings the selected application window to the foreground',
+      title: 'Share an app window',
+      placeHolder: 'With control, the window comes to the front when you use it from your phone',
       ignoreFocusOut: true,
     });
     if (!mode) return;
     const keepUnlocked = settings().get<boolean>('keepUnlocked') === true;
     const terminal = vscode.window.createTerminal('Remote Code window sharing');
     terminal.show();
-    terminal.sendText(`remote-code share --window ${id}${mode === 'Allow remote input' ? ' --interactive' : ''}${keepUnlocked ? ' --keep-unlocked' : ''}`);
+    terminal.sendText(`remote-code share --window ${id}${mode === 'Allow control' ? ' --interactive' : ''}${keepUnlocked ? ' --keep-unlocked' : ''}`);
   }));
   context.subscriptions.push(vscode.commands.registerCommand('remoteCode.toggleKeepUnlocked', async () => {
     const on = settings().get<boolean>('keepUnlocked') !== true;
@@ -104,12 +104,12 @@ export function activate(context: vscode.ExtensionContext) {
       const pane = await vscode.window.showQuickPick(panes, { title: 'Choose an existing tmux pane to share', ignoreFocusOut: true });
       if (!pane) return;
       const mode = await vscode.window.showQuickPick(accessModes, {
-        title: `Share ${pane.label}`, placeHolder: 'Remote input types into this terminal and can run commands', ignoreFocusOut: true,
+        title: `Share ${pane.label}`, placeHolder: 'With control, you can type in this terminal and run commands from your phone', ignoreFocusOut: true,
       });
       if (!mode) return;
       const terminal = vscode.window.createTerminal(`Remote Code: ${pane.label}`.slice(0, 60));
       terminal.show();
-      terminal.sendText(`remote-code share --pane ${pane.id}${mode === 'Allow remote input' ? ' --interactive' : ''}`);
+      terminal.sendText(`remote-code share --pane ${pane.id}${mode === 'Allow control' ? ' --interactive' : ''}`);
     } catch (error) {
       void vscode.window.showErrorMessage((error as NodeJS.ErrnoException).code === 'ENOENT'
         ? 'Install tmux and pair the Remote Code agent on this extension host first. Linux, macOS, and WSL support tmux.'

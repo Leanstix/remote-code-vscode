@@ -4,7 +4,7 @@ const {readFileSync}=require('node:fs');
 const vm=require('node:vm');
 const {promisify}=require('node:util');
 
-function fixture({input='window:123:0',mode='View only',panes='%3\twork\tEditor',failure=false,cancelPane=false,platform='linux',env={},windows=[{id:'window:123:0',name:'Editor'}],saved={},aiProvider='codex',aiThread='existing-session',codexInstalled=true}= {}) {
+function fixture({input='window:123:0',mode='Watch only',panes='%3\twork\tEditor',failure=false,cancelPane=false,platform='linux',env={},windows=[{id:'window:123:0',name:'Editor'}],saved={},aiProvider='codex',aiThread='existing-session',codexInstalled=true}= {}) {
  const callbacks=new Map(),commands=[],errors=[],execution=[],pickers=[],terminals=[],dialogs=[],messages=[],updates=[],providerCommands=[];
  let validation;
  const terminal={show(){},sendText:value=>commands.push(value)};
@@ -44,16 +44,16 @@ test('EXT-AI-CHAT supports a Claude-only computer without the Codex extension', 
  assert.deepEqual(Array.from(f.terminals[0].shellArgs),['share','--ai-workspace','--cwd','/tmp/project']);
 });
 const share='remoteCode.shareWindow',toggle='remoteCode.toggleKeepUnlocked';
-for(const mode of ['View only','Allow remote input']) {
+for(const mode of ['Watch only','Allow control']) {
  test(`EXT-WINDOW shares the window picked from a list in ${mode} mode`,async()=>{
   const f=fixture({mode});await f.callbacks.get(share)();
   assert.deepEqual(Array.from(f.execution[0][1]),['windows','--json']);assert.deepEqual({...f.pickers[0][0]},{label:'Editor',description:'window:123:0',id:'window:123:0'});
-  assert.deepEqual(f.commands,[`remote-code share --window window:123:0${mode==='Allow remote input'?' --interactive':''}`]);
+  assert.deepEqual(f.commands,[`remote-code share --window window:123:0${mode==='Allow control'?' --interactive':''}`]);
  });
 }
 for(const env of [{WAYLAND_DISPLAY:'wayland-0'},{XDG_SESSION_TYPE:'wayland'}]) {
  test(`EXT-WAYLAND goes straight to the system picker with ${Object.keys(env)}`,async()=>{
-  const f=fixture({env,mode:'Allow remote input'});await f.callbacks.get(share)();
+  const f=fixture({env,mode:'Allow control'});await f.callbacks.get(share)();
   assert.deepEqual(f.commands,['remote-code share --window portal:window --interactive']);
   assert.equal(f.dialogs.length,1,'Only the access question is asked');assert.equal(f.execution.length,0);
  });
@@ -92,7 +92,7 @@ test('EXT-UNLOCKED the computer locks as usual by default and only this machine 
  assert.equal(setting.default,false);assert.equal(setting.scope,'machine','An opened project must not be able to turn it on');
 });
 test('EXT-UNLOCKED the toggle applies to windows shared afterwards and can be undone',async()=>{
- const f=fixture({mode:'Allow remote input'});
+ const f=fixture({mode:'Allow control'});
  await f.callbacks.get(toggle)();assert.deepEqual(f.updates,[['remoteCode.keepUnlocked',true,1]]);assert.match(f.messages[0],/^On: .*Anyone at it can use it/);
  await f.callbacks.get(share)();assert.equal(f.commands.at(-1),'remote-code share --window window:123:0 --interactive --keep-unlocked');
  await f.callbacks.get('remoteCode.shareTerminal')();assert.doesNotMatch(f.commands.at(-1),/keep-unlocked/);
@@ -103,11 +103,11 @@ for(const value of ['window:-1:0','window:1.5:0','window:1:0; touch /tmp/unwante
   const f=fixture({input:'',windows:null});await f.callbacks.get('remoteCode.shareWindow')();assert.equal(typeof f.validation(value),'string');
  });
 }
-for(const mode of ['View only','Allow remote input']) {
+for(const mode of ['Watch only','Allow control']) {
  test(`EXT-TMUX attaches to an existing pane in ${mode} mode without creating a session`,async()=>{
   const f=fixture({mode});await f.callbacks.get('remoteCode.shareTerminal')();
   assert.equal(f.execution.length,1);assert.equal(f.execution[0][0],'tmux');assert.deepEqual(Array.from(f.execution[0][1]).slice(0,3),['-u','list-panes','-a']);
-  assert.deepEqual(f.commands,[`remote-code share --pane %3${mode==='Allow remote input'?' --interactive':''}`]);
+  assert.deepEqual(f.commands,[`remote-code share --pane %3${mode==='Allow control'?' --interactive':''}`]);
  });
 }
 test('EXT-TMUX filters malformed pane identifiers even when tmux output contains shell syntax',async()=>{
@@ -137,4 +137,10 @@ test('EXT-MULTI each shared session gets its own identifiable terminal',async()=
  await f.callbacks.get('remoteCode.shareTerminal')();await f.callbacks.get('remoteCode.shareTerminal')();
  assert.equal(f.terminals.length,2);assert.equal(f.commands.length,2);
  for(const name of f.terminals){assert.match(name,/^Remote Code: claude · Long task/);assert.ok(name.length<=60);}
+});
+
+test('EXT-LISTING has what the Marketplace shows: a square PNG icon, a licence and a repository',()=>{
+ const manifest=require('../package.json'),icon=readFileSync(require.resolve('../'+manifest.icon));
+ assert.equal(icon.subarray(1,4).toString(),'PNG');assert.equal(icon.readUInt32BE(16),icon.readUInt32BE(20));assert.ok(icon.readUInt32BE(16)>=128);
+ assert.equal(manifest.license,'MIT');assert.match(manifest.repository.url,/^https:\/\/github\.com\/Leanstix\//);
 });
