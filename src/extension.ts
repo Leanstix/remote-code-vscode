@@ -52,24 +52,12 @@ async function connectCodexIde() {
 
 async function shareAIChat() {
   try {
-    const provider = await vscode.window.showQuickPick([
-      { label: 'Codex', id: 'codex' }, { label: 'Claude Code', id: 'claude' },
-    ], { title: 'Share AI session', ignoreFocusOut: true });
-    if (!provider) return;
-    if (provider.id === 'codex') await connectCodexIde();
     const cwd = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
-    if (!cwd) throw new Error('Open the project folder whose AI session you want to share.');
-    const { stdout } = await execute('remote-code', ['sessions', '--provider', provider.id, '--cwd', cwd, '--json'], { timeout: 25_000, maxBuffer: 1_000_000 });
-    const sessions = (JSON.parse(stdout) as { id: string; name: string; cwd: string }[]).filter(session => /^[a-zA-Z0-9_-]+$/.test(session.id));
-    const selected = await vscode.window.showQuickPick([
-      { label: 'Start a new session', id: 'new', description: cwd },
-      ...sessions.map(session => ({ label: session.name, id: session.id, description: session.id })),
-    ], { title: `Share ${provider.label} conversation`, placeHolder: 'Choose the conversation to continue remotely', ignoreFocusOut: true });
-    if (!selected) return;
+    if (!cwd) throw new Error('Open the project folder whose AI workspace you want to share.');
+    if (vscode.extensions.getExtension('openai.chatgpt')) await connectCodexIde();
     const terminal = vscode.window.createTerminal({
-      name: `Remote Code: ${provider.label} session`, shellPath: 'remote-code',
-      shellArgs: ['share', '--provider', provider.id, '--thread', selected.id, '--cwd', cwd],
-      cwd,
+      name: 'Remote Code: AI workspace', shellPath: 'remote-code',
+      shellArgs: ['share', '--ai-workspace', '--cwd', cwd], cwd,
     });
     terminal.show();
   } catch (error) {

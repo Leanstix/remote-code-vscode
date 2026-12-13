@@ -4,11 +4,11 @@ const {readFileSync}=require('node:fs');
 const vm=require('node:vm');
 const {promisify}=require('node:util');
 
-function fixture({input='window:123:0',mode='View only',panes='%3\twork\tEditor',failure=false,cancelPane=false,platform='linux',env={},windows=[{id:'window:123:0',name:'Editor'}],saved={},aiProvider='codex',aiThread='existing-session'}= {}) {
+function fixture({input='window:123:0',mode='View only',panes='%3\twork\tEditor',failure=false,cancelPane=false,platform='linux',env={},windows=[{id:'window:123:0',name:'Editor'}],saved={},aiProvider='codex',aiThread='existing-session',codexInstalled=true}= {}) {
  const callbacks=new Map(),commands=[],errors=[],execution=[],pickers=[],terminals=[],dialogs=[],messages=[],updates=[],providerCommands=[];
  let validation;
  const terminal={show(){},sendText:value=>commands.push(value)};
- const host={extensions:{getExtension:()=>({extensionPath:'/tmp/codex-extension'})},commands:{registerCommand:(name,callback)=>{callbacks.set(name,callback);return {dispose(){}};},
+ const host={extensions:{getExtension:()=>codexInstalled?({extensionPath:'/tmp/codex-extension'}):undefined},commands:{registerCommand:(name,callback)=>{callbacks.set(name,callback);return {dispose(){}};},
   executeCommand:async command=>{providerCommands.push(command);}},window:{
   createTerminal:name=>{terminals.push(name);return terminal;},
   showInputBox:async options=>{dialogs.push(options);validation=options.validateInput;return input;},
@@ -32,16 +32,16 @@ test('EXT-ACTIVATE registers every command it offers and their disposal handles'
  const f=fixture(),{contributes}=require('../package.json');
  assert.deepEqual([...f.callbacks.keys()].sort(),contributes.commands.map(item=>item.command).sort());assert.equal(f.context.subscriptions.length,4);
 });
-test('EXT-AI-CHAT connects a selected conversation directly without window capture', async () => {
+test('EXT-AI-CHAT shares both providers without selecting a conversation on the computer', async () => {
  const f=fixture();await f.callbacks.get('remoteCode.shareAIChat')();
- assert.deepEqual(f.commands,[]);
+ assert.deepEqual(f.commands,[]);assert.equal(f.pickers.length,0);
  assert.equal(f.terminals[0].shellPath,'remote-code');
  assert.ok(f.updates.some(update=>update[0]==='chatgpt.cliExecutable'&&update[1]==='/tmp/codex-shared'));
- assert.deepEqual(Array.from(f.terminals[0].shellArgs),['share','--provider','codex','--thread','existing-session','--cwd','/tmp/project']);
+ assert.deepEqual(Array.from(f.terminals[0].shellArgs),['share','--ai-workspace','--cwd','/tmp/project']);
 });
-test('EXT-AI-CHAT can start a new Claude session', async () => {
- const f=fixture({aiProvider:'claude',aiThread:'new'});await f.callbacks.get('remoteCode.shareAIChat')();
- assert.deepEqual(Array.from(f.terminals[0].shellArgs),['share','--provider','claude','--thread','new','--cwd','/tmp/project']);
+test('EXT-AI-CHAT supports a Claude-only computer without the Codex extension', async () => {
+ const f=fixture({codexInstalled:false});await f.callbacks.get('remoteCode.shareAIChat')();
+ assert.deepEqual(Array.from(f.terminals[0].shellArgs),['share','--ai-workspace','--cwd','/tmp/project']);
 });
 const share='remoteCode.shareWindow',toggle='remoteCode.toggleKeepUnlocked';
 for(const mode of ['View only','Allow remote input']) {
