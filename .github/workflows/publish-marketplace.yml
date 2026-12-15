@@ -1,0 +1,55 @@
+name: Publish to Marketplace
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version already recorded in package.json
+        required: true
+        default: '0.5.0'
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: marketplace-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Check release identity
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          node <<'NODE'
+          const manifest = require('./package.json');
+          if (manifest.publisher !== 'AleshinloyeOlamilekan'
+            || manifest.name !== 'remote-code-vscode'
+            || manifest.version !== process.env.RELEASE_VERSION) {
+            throw new Error('Release version or extension identity does not match package.json');
+          }
+          NODE
+      - run: npm ci
+      - run: npm test
+      - run: npm run package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: marketplace-vsix
+          path: '*.vsix'
+          if-no-files-found: error
+          retention-days: 30
+      - name: Publish with GitHub identity
+        run: npx --no-install vsce publish --packagePath *.vsix --oidc
