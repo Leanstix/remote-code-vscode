@@ -13,18 +13,27 @@ This extension shares things from the computer VS Code runs on. You open them on
 
 Nothing is visible until you share it. For windows and terminals you choose **Watch only** or **Allow control** each time.
 
+## Install the extension
+
+Find **Remote Code** by **Aleshinloye Olamilekan** in VS Code's Extensions view, or install it from a terminal:
+
+```sh
+code --install-extension AleshinloyeOlamilekan.remote-code-vscode
+```
+
 ## Before you start
 
 The extension starts the [Remote Code agent](https://github.com/Leanstix/remote-code-agent), so install that first. It needs Node.js 24 or newer.
 
 ```sh
-git clone https://github.com/Leanstix/remote-code-agent.git
-cd remote-code-agent
-npm ci && npm run build && npm link
+npm install -g @remote-code/agent
+remote-code --help
 remote-code pair --server https://your-server.example
 ```
 
 Enter the code it shows on the website, under **Computers**. You do this once for each computer.
+
+Use the HTTPS address of your Remote Code backend. Installing the agent does not host a server or create an account. Restart VS Code if it was already open when you installed the agent, so it can find the new command on your PATH. To update the agent, run `npm install -g @remote-code/agent@latest`.
 
 You do not need tmux, unless you want to share a terminal that is already open. With WSL or Remote SSH, install the agent and this extension on the remote host.
 
@@ -55,7 +64,7 @@ Start your work inside tmux, for example with `tmux new -s work`. Run **Remote C
 
 ## Build and install from source
 
-The extension is not in the Marketplace yet.
+You can also build an installable VSIX locally:
 
 ```sh
 git clone https://github.com/Leanstix/remote-code-vscode.git
