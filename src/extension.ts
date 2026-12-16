@@ -34,6 +34,7 @@ async function chooseWindow() {
 
 const settings = () => vscode.workspace.getConfiguration('remoteCode');
 
+// Both return whether VS Code has to be reloaded for a change to count.
 async function connectCodexIde() {
   const extension = vscode.extensions.getExtension('openai.chatgpt');
   if (!extension) throw new Error('Install the Codex extension in this VS Code window.');
@@ -44,17 +45,42 @@ async function connectCodexIde() {
   const executable = configured && !configured.endsWith('/codex-shared') ? configured : bundled;
   const { stdout } = await execute('remote-code', ['codex-bridge', '--executable', executable, '--json'], { timeout: 5000 });
   const bridge = JSON.parse(stdout).executable;
-  if (configured === bridge) return;
+  if (configured === bridge) return false;
   await configuration.update('cliExecutable', bridge, vscode.ConfigurationTarget.Global);
-  const choice = await vscode.window.showInformationMessage('Codex is configured for shared sessions. Reload this VS Code window once to activate the connection.', 'Reload VS Code');
-  if (choice === 'Reload VS Code') await vscode.commands.executeCommand('workbench.action.reloadWindow');
+  return true;
+}
+
+async function connectClaudeIde() {
+  const configuration = vscode.workspace.getConfiguration('claudeCode');
+  const configured = configuration.get<string>('claudeProcessWrapper');
+  // Someone else's wrapper, for example one that runs Claude Code in a container, stays in place.
+  if (configured && !configured.endsWith('/claude-shared')) return false;
+  let bridge: string;
+  try {
+    const { stdout } = await execute('remote-code', ['claude-bridge', '--json'], { timeout: 5000 });
+    bridge = JSON.parse(stdout).executable;
+    if (typeof bridge !== 'string') throw new Error('No wrapper');
+  } catch {
+    // Everything else about sharing works without it.
+    void vscode.window.showWarningMessage('Claude Code conversations that are open in VS Code can only be watched from your phone. To reply to them too, run npm install -g @remote-code/agent@latest and share again.');
+    return false;
+  }
+  if (configured === bridge) return false;
+  await configuration.update('claudeProcessWrapper', bridge, vscode.ConfigurationTarget.Global);
+  return true;
 }
 
 async function shareAIChat() {
   try {
     const cwd = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
     if (!cwd) throw new Error('Open the project folder whose AI workspace you want to share.');
-    if (vscode.extensions.getExtension('openai.chatgpt')) await connectCodexIde();
+    const changed: string[] = [];
+    if (vscode.extensions.getExtension('openai.chatgpt') && await connectCodexIde()) changed.push('Codex');
+    if (process.platform !== 'win32' && vscode.extensions.getExtension('anthropic.claude-code') && await connectClaudeIde()) changed.push('Claude Code');
+    if (changed.length) {
+      const choice = await vscode.window.showInformationMessage(`${changed.join(' and ')} can now share conversations that are open in VS Code. Reload this VS Code window once to activate the connection.`, 'Reload VS Code');
+      if (choice === 'Reload VS Code') await vscode.commands.executeCommand('workbench.action.reloadWindow');
+    }
     const terminal = vscode.window.createTerminal({
       name: 'Remote Code: AI workspace', shellPath: 'remote-code',
       shellArgs: ['share', '--ai-workspace', '--cwd', cwd], cwd,
