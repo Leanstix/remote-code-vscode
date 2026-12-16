@@ -2,7 +2,7 @@
   "name": "remote-code-vscode",
   "displayName": "Remote Code",
   "description": "Reach your Claude Code and Codex conversations, app windows and tmux terminals from your phone or any browser.",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "license": "MIT",
   "publisher": "AleshinloyeOlamilekan",
   "icon": "icon.png",
