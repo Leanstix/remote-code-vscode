@@ -4,28 +4,30 @@ const {readFileSync}=require('node:fs');
 const vm=require('node:vm');
 const {promisify}=require('node:util');
 
-function fixture({input='window:123:0',mode='Watch only',panes='%3\twork\tEditor',failure=false,cancelPane=false,platform='linux',env={},windows=[{id:'window:123:0',name:'Editor'}],saved={},aiProvider='codex',aiThread='existing-session',codexInstalled=true}= {}) {
- const callbacks=new Map(),commands=[],errors=[],execution=[],pickers=[],terminals=[],dialogs=[],messages=[],updates=[],providerCommands=[];
+function fixture({input='window:123:0',mode='Watch only',panes='%3\twork\tEditor',failure=false,cancelPane=false,platform='linux',env={},windows=[{id:'window:123:0',name:'Editor'}],saved={},aiProvider='codex',aiThread='existing-session',codexInstalled=true,claudeInstalled=false,claudeBridge='/home/me/.claude/remote-code/claude-shared',reload=false}= {}) {
+ const callbacks=new Map(),commands=[],errors=[],warnings=[],execution=[],pickers=[],terminals=[],dialogs=[],messages=[],updates=[],providerCommands=[];
  let validation;
  const terminal={show(){},sendText:value=>commands.push(value)};
- const host={extensions:{getExtension:()=>codexInstalled?({extensionPath:'/tmp/codex-extension'}):undefined},commands:{registerCommand:(name,callback)=>{callbacks.set(name,callback);return {dispose(){}};},
+ const host={extensions:{getExtension:id=>(id==='anthropic.claude-code'?claudeInstalled:codexInstalled)?({extensionPath:'/tmp/codex-extension'}):undefined},commands:{registerCommand:(name,callback)=>{callbacks.set(name,callback);return {dispose(){}};},
   executeCommand:async command=>{providerCommands.push(command);}},window:{
   createTerminal:name=>{terminals.push(name);return terminal;},
   showInputBox:async options=>{dialogs.push(options);validation=options.validateInput;return input;},
   showQuickPick:async (choices,options)=>{dialogs.push(options);pickers.push(choices);if(options.title==='Share AI session')return choices.find(choice=>choice.id===aiProvider);if(options.title?.endsWith('conversation'))return choices.find(choice=>choice.id===aiThread);return typeof choices[0]==='string'?mode:cancelPane?undefined:choices[0];},
-  showInformationMessage:async message=>{messages.push(message);},
+  showInformationMessage:async (message,...choices)=>{messages.push(message);return reload?choices[0]:undefined;},
+  showWarningMessage:async message=>{warnings.push(message);},
   showErrorMessage:async message=>errors.push(message),
  },ConfigurationTarget:{Global:1},workspace:{workspaceFolders:[{uri:{fsPath:'/tmp/project'}}],getConfiguration:section=>({get:key=>saved[section+'.'+key],update:async(key,value,target)=>{updates.push([section+'.'+key,value,target]);saved[section+'.'+key]=value;}})}};
  const execFile=()=>{};
  execFile[promisify.custom]=async(...args)=>{execution.push(args);if(args[0]==='remote-code'){
   if(args[1][0]==='codex-bridge')return {stdout:JSON.stringify({executable:'/tmp/codex-shared'}),stderr:''};
+  if(args[1][0]==='claude-bridge'){if(!claudeBridge)throw new Error('older agent');return {stdout:JSON.stringify({executable:claudeBridge}),stderr:''};}
   if(args[1][0]==='sessions')return {stdout:JSON.stringify([{id:'existing-session',name:'Current task',cwd:'/tmp/project'}]),stderr:''};
   if(windows===null)throw new Error('not found');return {stdout:typeof windows==='string'?windows:JSON.stringify(windows),stderr:''};
  }if(failure)throw Object.assign(new Error('tmux unavailable'),{code:failure});return {stdout:panes,stderr:''};};
  const exports={};
  vm.runInNewContext(readFileSync(require.resolve('../dist/extension.js'),'utf8'),{exports,process:{platform,env},require:name=>name==='vscode'?host:name==='node:child_process'?{execFile}:name==='node:timers/promises'?{setTimeout:async()=>{}}:require(name)});
  const context={subscriptions:[]};exports.activate(context);
- return {context,callbacks,commands,dialogs,messages,updates,saved,errors,execution,pickers,terminals,providerCommands,get validation(){return validation;}};
+ return {context,callbacks,commands,dialogs,messages,updates,saved,errors,warnings,execution,pickers,terminals,providerCommands,get validation(){return validation;}};
 }
 
 test('EXT-ACTIVATE registers every command it offers and their disposal handles',()=>{
@@ -43,6 +45,24 @@ test('EXT-AI-CHAT supports a Claude-only computer without the Codex extension', 
  const f=fixture({codexInstalled:false});await f.callbacks.get('remoteCode.shareAIChat')();
  assert.deepEqual(Array.from(f.terminals[0].shellArgs),['share','--ai-workspace','--cwd','/tmp/project']);
 });
+const wrapper='claudeCode.claudeProcessWrapper',bridge='/home/me/.claude/remote-code/claude-shared',ai='remoteCode.shareAIChat';
+test('EXT-CLAUDE sets Claude Code up once, so that open conversations take replies', async () => {
+ const f=fixture({codexInstalled:false,claudeInstalled:true,reload:true});await f.callbacks.get(ai)();
+ assert.deepEqual(f.updates,[[wrapper,bridge,1]]);assert.equal(f.messages.length,1);assert.match(f.messages[0],/^Claude Code can now .*Reload this VS Code window once/);
+ assert.deepEqual(f.providerCommands,['workbench.action.reloadWindow']);assert.equal(f.terminals.length,1);
+ await f.callbacks.get(ai)();assert.equal(f.updates.length,1);assert.equal(f.messages.length,1,'nothing is asked again');
+});
+test('EXT-CLAUDE asks for one reload when Codex is set up at the same time', async () => {
+ const f=fixture({claudeInstalled:true});await f.callbacks.get(ai)();
+ assert.deepEqual(f.updates.map(([key])=>key),['chatgpt.cliExecutable',wrapper]);assert.equal(f.messages.length,1);assert.match(f.messages[0],/^Codex and Claude Code can now/);
+ assert.deepEqual(f.providerCommands,[]);assert.equal(f.terminals.length,1);
+});
+for(const [label,options,warned] of [['another wrapper is in use',{saved:{[wrapper]:'/opt/in-container'}},0],['the agent is older',{claudeBridge:null},1],['this is Windows',{platform:'win32'},0],['Claude Code is not installed',{claudeInstalled:false},0]]) {
+ test(`EXT-CLAUDE changes nothing and still shares when ${label}`, async () => {
+  const f=fixture({codexInstalled:false,claudeInstalled:true,...options});await f.callbacks.get(ai)();
+  assert.deepEqual(f.updates,[]);assert.deepEqual(f.messages,[]);assert.equal(f.warnings.length,warned);assert.deepEqual(f.errors,[]);assert.equal(f.terminals.length,1);
+ });
+}
 const share='remoteCode.shareWindow',toggle='remoteCode.toggleKeepUnlocked';
 for(const mode of ['Watch only','Allow control']) {
  test(`EXT-WINDOW shares the window picked from a list in ${mode} mode`,async()=>{
