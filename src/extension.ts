@@ -70,10 +70,11 @@ async function connectClaudeIde() {
   return true;
 }
 
-async function shareAIChat() {
+async function shareAIChat(all = true) {
   try {
-    const cwd = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
-    if (!cwd) throw new Error('Open the project folder whose AI workspace you want to share.');
+    const folders = (vscode.workspace.workspaceFolders ?? []).filter(folder => ['file', 'vscode-remote'].includes(folder.uri.scheme)).map(folder => folder.uri.fsPath);
+    const cwd = folders[0];
+    if (!all && !cwd) throw new Error('Open the project folder whose AI workspace you want to share.');
     const changed: string[] = [];
     if (vscode.extensions.getExtension('openai.chatgpt') && await connectCodexIde()) changed.push('Codex');
     if (process.platform !== 'win32' && vscode.extensions.getExtension('anthropic.claude-code') && await connectClaudeIde()) changed.push('Claude Code');
@@ -82,8 +83,8 @@ async function shareAIChat() {
       if (choice === 'Reload VS Code') await vscode.commands.executeCommand('workbench.action.reloadWindow');
     }
     const terminal = vscode.window.createTerminal({
-      name: 'Remote Code: AI workspace', shellPath: 'remote-code',
-      shellArgs: ['share', '--ai-workspace', '--cwd', cwd], cwd,
+      name: all ? 'Remote Code: All AI workspaces' : 'Remote Code: AI workspace', shellPath: 'remote-code',
+      shellArgs: all ? ['share', '--all-ai-workspaces', ...folders.flatMap(folder => ['--workspace', folder])] : ['share', '--ai-workspace', '--cwd', cwd!], cwd,
     });
     terminal.show();
   } catch (error) {
@@ -93,7 +94,8 @@ async function shareAIChat() {
 }
 
 export function activate(context: vscode.ExtensionContext) {
-  context.subscriptions.push(vscode.commands.registerCommand('remoteCode.shareAIChat', shareAIChat));
+  context.subscriptions.push(vscode.commands.registerCommand('remoteCode.shareAIChat', () => shareAIChat()));
+  context.subscriptions.push(vscode.commands.registerCommand('remoteCode.shareCurrentAIWorkspace', () => shareAIChat(false)));
   context.subscriptions.push(vscode.commands.registerCommand('remoteCode.shareWindow', async () => {
     const id = await chooseWindow();
     if (!id) return;
