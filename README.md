@@ -6,7 +6,8 @@ This extension shares things from the computer VS Code runs on. You open them on
 
 | Command | What it shares |
 | --- | --- |
-| **Remote Code: Share AI Workspace** | Every Claude Code and Codex conversation in the open project. You can also start new ones from your phone. |
+| **Remote Code: Share All AI Workspaces** | Discovered Claude Code and Codex conversations across projects on this computer. |
+| **Remote Code: Share Current AI Workspace** | Conversations in only the first folder of the current VS Code workspace. |
 | **Remote Code: Share App Window** | One window, as a live picture you can click and type in. |
 | **Remote Code: Share Terminal** | A terminal that is already running in tmux. |
 | **Remote Code: Toggle Keep Computer Unlocked While Sharing** | Stops the computer locking itself while a window is shared. Off by default. |
@@ -39,13 +40,13 @@ You do not need tmux, unless you want to share a terminal that is already open. 
 
 ## Share an AI workspace
 
-Open the project folder, then run **Remote Code: Share AI Workspace** from the command palette (Ctrl+Shift+P, or Cmd+Shift+P on a Mac). A terminal opens and keeps the project shared until you press Ctrl+C in it.
+Run **Remote Code: Share All AI Workspaces** from the command palette (Ctrl+Shift+P, or Cmd+Shift+P on a Mac). A single terminal keeps the computer’s discovered AI projects shared until you press Ctrl+C in it. Every root folder in the current multi-root window is included, along with projects discovered from Codex and Claude Code on this extension host. Update the agent to a version supporting `remote-code share --all-ai-workspaces` first. Use **Share Current AI Workspace** if you only want one project accessible.
 
-On your phone you can continue any conversation, start a new Claude Code or Codex one, approve or decline a command, answer a question, or stop a response.
+On your phone choose a workspace first, then continue its conversations or start a new Claude Code or Codex one. You can also approve or decline a command, answer a question, or stop a response.
 
-If the Claude Code extension is installed, VS Code asks to reload the window once. The command points `claudeCode.claudeProcessWrapper` to a small local wrapper, so that you can reply to conversations that are open in VS Code. Your replies show there too. A wrapper you already use stays in place, and those conversations can then only be watched. The Claude Code extension leaves out a few extras while a wrapper is set, such as letting Claude read the output of VS Code's terminals. Remove the setting to go back. This needs Linux or macOS and version 0.3.0 of the agent.
+If the Claude Code extension is installed, VS Code asks to reload the window once; reload other windows using that assistant to activate the new wrapper there too. The command points `claudeCode.claudeProcessWrapper` to a small local wrapper, so that you can reply to conversations that are open in VS Code. Your replies show there too. A wrapper you already use stays in place, and those conversations can then only be watched. The Claude Code extension leaves out a few extras while a wrapper is set, such as letting Claude read the output of VS Code's terminals. Remove the setting to go back. This needs Linux or macOS and version 0.3.0 of the agent.
 
-If the Codex extension is installed, VS Code asks to reload the window once. The command points `chatgpt.cliExecutable` to a small local wrapper, so that Remote Code and the Codex panel use the same conversation instead of competing for it. The wrapper runs your installed Codex with its usual options. Remove the setting to go back. This needs Linux or macOS.
+If the Codex extension is installed, VS Code asks to reload the window once; reload other windows using that assistant to activate the new wrapper there too. The command points `chatgpt.cliExecutable` to a small local wrapper, so that Remote Code and the Codex panel use the same conversation instead of competing for it. The wrapper runs your installed Codex with its usual options. Remove the setting to go back. This needs Linux or macOS.
 
 Conversations that are not open in VS Code use the local Codex app server. If it is unavailable, start it with `codex app-server daemon start`. Claude Code uses the binary that comes with its extension, or `claude` from your PATH. Both use the sign-in you already have on the computer. Copilot Chat is not supported yet.
 

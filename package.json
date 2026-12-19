@@ -40,7 +40,11 @@
     "commands": [
       {
         "command": "remoteCode.shareAIChat",
-        "title": "Remote Code: Share AI Workspace"
+        "title": "Remote Code: Share All AI Workspaces"
+      },
+      {
+        "command": "remoteCode.shareCurrentAIWorkspace",
+        "title": "Remote Code: Share Current AI Workspace"
       },
       {
         "command": "remoteCode.shareWindow",

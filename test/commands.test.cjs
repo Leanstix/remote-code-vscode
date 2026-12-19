@@ -4,7 +4,7 @@ const {readFileSync}=require('node:fs');
 const vm=require('node:vm');
 const {promisify}=require('node:util');
 
-function fixture({input='window:123:0',mode='Watch only',panes='%3\twork\tEditor',failure=false,cancelPane=false,platform='linux',env={},windows=[{id:'window:123:0',name:'Editor'}],saved={},aiProvider='codex',aiThread='existing-session',codexInstalled=true,claudeInstalled=false,claudeBridge='/home/me/.claude/remote-code/claude-shared',reload=false}= {}) {
+function fixture({input='window:123:0',mode='Watch only',panes='%3\twork\tEditor',failure=false,cancelPane=false,platform='linux',env={},windows=[{id:'window:123:0',name:'Editor'}],saved={},aiProvider='codex',aiThread='existing-session',codexInstalled=true,claudeInstalled=false,claudeBridge='/home/me/.claude/remote-code/claude-shared',reload=false,folders=['/tmp/project']}= {}) {
  const callbacks=new Map(),commands=[],errors=[],warnings=[],execution=[],pickers=[],terminals=[],dialogs=[],messages=[],updates=[],providerCommands=[];
  let validation;
  const terminal={show(){},sendText:value=>commands.push(value)};
@@ -16,7 +16,7 @@ function fixture({input='window:123:0',mode='Watch only',panes='%3\twork\tEditor
   showInformationMessage:async (message,...choices)=>{messages.push(message);return reload?choices[0]:undefined;},
   showWarningMessage:async message=>{warnings.push(message);},
   showErrorMessage:async message=>errors.push(message),
- },ConfigurationTarget:{Global:1},workspace:{workspaceFolders:[{uri:{fsPath:'/tmp/project'}}],getConfiguration:section=>({get:key=>saved[section+'.'+key],update:async(key,value,target)=>{updates.push([section+'.'+key,value,target]);saved[section+'.'+key]=value;}})}};
+ },ConfigurationTarget:{Global:1},workspace:{workspaceFolders:folders.map(fsPath=>({uri:{fsPath,scheme:'file'}})),getConfiguration:section=>({get:key=>saved[section+'.'+key],update:async(key,value,target)=>{updates.push([section+'.'+key,value,target]);saved[section+'.'+key]=value;}})}};
  const execFile=()=>{};
  execFile[promisify.custom]=async(...args)=>{execution.push(args);if(args[0]==='remote-code'){
   if(args[1][0]==='codex-bridge')return {stdout:JSON.stringify({executable:'/tmp/codex-shared'}),stderr:''};
@@ -32,18 +32,18 @@ function fixture({input='window:123:0',mode='Watch only',panes='%3\twork\tEditor
 
 test('EXT-ACTIVATE registers every command it offers and their disposal handles',()=>{
  const f=fixture(),{contributes}=require('../package.json');
- assert.deepEqual([...f.callbacks.keys()].sort(),contributes.commands.map(item=>item.command).sort());assert.equal(f.context.subscriptions.length,4);
+ assert.deepEqual([...f.callbacks.keys()].sort(),contributes.commands.map(item=>item.command).sort());assert.equal(f.context.subscriptions.length,5);
 });
 test('EXT-AI-CHAT shares both providers without selecting a conversation on the computer', async () => {
  const f=fixture();await f.callbacks.get('remoteCode.shareAIChat')();
  assert.deepEqual(f.commands,[]);assert.equal(f.pickers.length,0);
  assert.equal(f.terminals[0].shellPath,'remote-code');
  assert.ok(f.updates.some(update=>update[0]==='chatgpt.cliExecutable'&&update[1]==='/tmp/codex-shared'));
- assert.deepEqual(Array.from(f.terminals[0].shellArgs),['share','--ai-workspace','--cwd','/tmp/project']);
+ assert.deepEqual(Array.from(f.terminals[0].shellArgs),['share','--all-ai-workspaces','--workspace','/tmp/project']);
 });
 test('EXT-AI-CHAT supports a Claude-only computer without the Codex extension', async () => {
  const f=fixture({codexInstalled:false});await f.callbacks.get('remoteCode.shareAIChat')();
- assert.deepEqual(Array.from(f.terminals[0].shellArgs),['share','--ai-workspace','--cwd','/tmp/project']);
+ assert.deepEqual(Array.from(f.terminals[0].shellArgs),['share','--all-ai-workspaces','--workspace','/tmp/project']);
 });
 const wrapper='claudeCode.claudeProcessWrapper',bridge='/home/me/.claude/remote-code/claude-shared',ai='remoteCode.shareAIChat';
 test('EXT-CLAUDE sets Claude Code up once, so that open conversations take replies', async () => {
@@ -163,4 +163,17 @@ test('EXT-LISTING has what the Marketplace shows: a square PNG icon, a licence a
  const manifest=require('../package.json'),icon=readFileSync(require.resolve('../'+manifest.icon));
  assert.equal(icon.subarray(1,4).toString(),'PNG');assert.equal(icon.readUInt32BE(16),icon.readUInt32BE(20));assert.ok(icon.readUInt32BE(16)>=128);
  assert.equal(manifest.license,'MIT');assert.match(manifest.repository.url,/^https:\/\/github\.com\/Leanstix\//);
+});
+
+test('EXT-AI-CHAT includes all roots and starts workstation-wide discovery even in an empty window', async () => {
+ const f=fixture({folders:['/tmp/Kenkeputa','/tmp/Xeta Digital','/tmp/Zuimi']}); await f.callbacks.get(ai)();
+ assert.deepEqual(Array.from(f.terminals[0].shellArgs),['share','--all-ai-workspaces','--workspace','/tmp/Kenkeputa','--workspace','/tmp/Xeta Digital','--workspace','/tmp/Zuimi']);
+ const empty=fixture({folders:[]}); await empty.callbacks.get(ai)();
+ assert.deepEqual(Array.from(empty.terminals[0].shellArgs),['share','--all-ai-workspaces']); assert.deepEqual(empty.errors,[]);
+});
+test('EXT-AI-CHAT retains an explicit current-workspace-only option', async () => {
+ const f=fixture({folders:['/tmp/Kenkeputa','/tmp/Xeta']}); await f.callbacks.get('remoteCode.shareCurrentAIWorkspace')();
+ assert.deepEqual(Array.from(f.terminals[0].shellArgs),['share','--ai-workspace','--cwd','/tmp/Kenkeputa']);
+ const empty=fixture({folders:[]}); await empty.callbacks.get('remoteCode.shareCurrentAIWorkspace')();
+ assert.equal(empty.terminals.length,0); assert.equal(empty.errors.length,1);
 });
